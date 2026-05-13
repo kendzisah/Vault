@@ -1,11 +1,23 @@
 import SwiftUI
 import StoreKit
 
-// §12.1 — pre-purchase gate. Trust → pricing reveal → CTA.
+// §12.1 — pre-purchase gate. Trust → tier selector → CTA.
 struct PaywallView: View {
 
     @Environment(AppSettings.self) private var settings
     @Environment(PurchaseManager.self) private var purchase
+    // Coordinator is injected only inside the onboarding flow. Outside it
+    // (post-onboarding paywall re-entry), the optional env returns nil and
+    // we hide the "Maybe later" demo escape hatch.
+    @Environment(OnboardingCoordinator.self) private var coordinator
+
+    // §5.3 — onboarding can listen for purchase completion to advance.
+    var onPurchaseComplete: (() -> Void)? = nil
+    // Hides the "Maybe later → demo" CTA when the paywall is mounted outside
+    // the onboarding flow (e.g. after a sub lapses post-onboarding).
+    var allowDismissToDemo: Bool = true
+
+    @State private var selectedTier: PaywallTierSelector.Tier = .lifetime
 
     var body: some View {
         ScrollView {
@@ -24,7 +36,10 @@ struct PaywallView: View {
                 trustPillars
                     .padding(.horizontal, Theme.Spacing.lg)
 
-                pricingCard
+                tierSelector
+                    .padding(.horizontal, Theme.Spacing.lg)
+
+                faqSection
                     .padding(.horizontal, Theme.Spacing.lg)
 
                 primaryCTA
@@ -37,7 +52,20 @@ struct PaywallView: View {
                 .foregroundStyle(Theme.primary)
                 .accessibilityHint("Restores a previous purchase made with this Apple ID.")
 
-                Text("No subscription. No account. No data shared.")
+                if allowDismissToDemo {
+                    Button {
+                        Haptics.tap(.light)
+                        coordinator.userDismissedPaywall()
+                    } label: {
+                        Text(OnboardingCopy.maybeLaterCTA)
+                            .font(.subheadline)
+                            .foregroundStyle(Theme.textSecondary)
+                            .frame(minHeight: 44)
+                    }
+                    .accessibilityHint("Skip the paywall and explore Vault with sample data.")
+                }
+
+                Text("No account. No data shared.")
                     .font(.caption)
                     .foregroundStyle(Theme.textSecondary)
                     .padding(.bottom, Theme.Spacing.xl)
@@ -45,13 +73,46 @@ struct PaywallView: View {
         }
         .background(Theme.background)
         .task {
-            if purchase.product == nil {
-                await purchase.loadProduct()
+            if purchase.products.isEmpty {
+                await purchase.loadProducts()
             }
+        }
+        .onChange(of: settings.isPurchased) { _, newValue in
+            if newValue { onPurchaseComplete?() }
         }
     }
 
     // MARK: - Sections
+
+    private var tierSelector: some View {
+        PaywallTierSelector(
+            selection: $selectedTier,
+            annual: purchase.annualProduct,
+            lifetime: purchase.lifetimeProduct
+        )
+    }
+
+    private var faqSection: some View {
+        VStack(spacing: Theme.Spacing.xs) {
+            ForEach(OnboardingCopy.paywallFAQ.indices, id: \.self) { i in
+                let item = OnboardingCopy.paywallFAQ[i]
+                DisclosureGroup {
+                    Text(item.answer)
+                        .font(.footnote)
+                        .foregroundStyle(Theme.textSecondary)
+                        .padding(.top, Theme.Spacing.xs)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                } label: {
+                    Text(item.question)
+                        .font(.subheadline.weight(.medium))
+                        .foregroundStyle(Theme.textPrimary)
+                }
+                .tint(Theme.primary)
+                .padding(Theme.Spacing.md)
+                .background(Theme.surface, in: RoundedRectangle(cornerRadius: Theme.Shape.cardRadius))
+            }
+        }
+    }
 
     private var hero: some View {
         ZStack {
@@ -95,8 +156,8 @@ struct PaywallView: View {
                    title: "Works completely offline",
                    subtitle: "Zero network calls. Verified.")
             pillar(symbol: "checkmark.shield.fill",
-                   title: "Pay once. Use forever.",
-                   subtitle: "No subscription. No lock-in.")
+                   title: "Subscribe or buy once.",
+                   subtitle: "Your choice. Same privacy either way.")
         }
         .padding(Theme.Spacing.md)
         .background(Theme.surface, in: RoundedRectangle(cornerRadius: Theme.Shape.cardRadius))
@@ -121,36 +182,6 @@ struct PaywallView: View {
         .accessibilityElement(children: .combine)
     }
 
-    private var pricingCard: some View {
-        VStack(spacing: Theme.Spacing.xs) {
-            Text("Others charge $14.99/mo")
-                .font(.subheadline)
-                .strikethrough()
-                .foregroundStyle(Theme.textSecondary)
-
-            HStack(alignment: .firstTextBaseline, spacing: Theme.Spacing.sm) {
-                Text(displayPrice)
-                    .font(.system(size: 36, weight: .bold))
-                    .foregroundStyle(Theme.textPrimary)
-                    .monospacedDigit()
-                Text("· one time")
-                    .font(.headline)
-                    .foregroundStyle(Theme.textSecondary)
-            }
-
-            Text("Includes all future updates")
-                .font(.footnote)
-                .foregroundStyle(Theme.textSecondary)
-        }
-        .frame(maxWidth: .infinity)
-        .padding(Theme.Spacing.md)
-        .background(Theme.primaryLight, in: RoundedRectangle(cornerRadius: Theme.Shape.cardRadius))
-    }
-
-    private var displayPrice: String {
-        purchase.product?.displayPrice ?? "$5.99"
-    }
-
     @ViewBuilder
     private var primaryCTA: some View {
         VStack(spacing: Theme.Spacing.sm) {
@@ -168,7 +199,7 @@ struct PaywallView: View {
             }
 
             Button {
-                Task { await purchase.purchase(into: settings) }
+                Task { await beginPurchase() }
             } label: {
                 ZStack {
                     if purchase.phase == .purchasing {
@@ -177,7 +208,7 @@ struct PaywallView: View {
                             Text("Processing…")
                         }
                     } else {
-                        Text("Unlock Vault")
+                        Text(OnboardingCopy.paywallContinueCTA)
                     }
                 }
                 .font(.headline)
@@ -185,9 +216,32 @@ struct PaywallView: View {
                 .frame(maxWidth: .infinity, minHeight: 54)
                 .background(Theme.primary, in: RoundedRectangle(cornerRadius: Theme.Shape.buttonRadius))
             }
-            .disabled(purchase.phase == .purchasing)
-            .accessibilityLabel("Unlock Vault for \(displayPrice), one-time purchase")
+            .disabled(purchase.phase == .purchasing || selectedProductID == nil)
+            .accessibilityLabel(ctaAccessibilityLabel)
         }
+    }
+
+    private var selectedProductID: String? {
+        switch selectedTier {
+        case .annual:   return purchase.annualProduct?.id
+        case .lifetime: return purchase.lifetimeProduct?.id
+        }
+    }
+
+    private var ctaAccessibilityLabel: String {
+        switch selectedTier {
+        case .annual:
+            let price = purchase.annualProduct?.displayPrice ?? ""
+            return "Continue with yearly \(price)"
+        case .lifetime:
+            let price = purchase.lifetimeProduct?.displayPrice ?? ""
+            return "Continue with lifetime \(price)"
+        }
+    }
+
+    private func beginPurchase() async {
+        guard let id = selectedProductID else { return }
+        await purchase.purchase(productID: id, into: settings)
     }
 }
 
@@ -195,4 +249,5 @@ struct PaywallView: View {
     PaywallView()
         .environment(AppSettings())
         .environment(PurchaseManager())
+        .environment(OnboardingCoordinator())
 }

@@ -200,16 +200,13 @@ struct AddEnvelopeSheet: View {
         guard !trimmed.isEmpty else { return }
         switch mode {
         case .new:
-            let descriptor = FetchDescriptor<Envelope>(sortBy: [SortDescriptor(\.sortOrder, order: .reverse)])
-            let lastSort = (try? context.fetch(descriptor).first?.sortOrder) ?? -1
-            let envelope = Envelope(
+            EnvelopeRepository.create(
                 name: trimmed,
                 budgetedAmount: budget,
                 colorHex: colorHex,
                 icon: icon,
-                sortOrder: lastSort + 1
+                in: context
             )
-            context.insert(envelope)
         case let .edit(envelope):
             envelope.name = trimmed
             envelope.budgetedAmount = budget

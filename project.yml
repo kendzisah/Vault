@@ -35,7 +35,9 @@ targets:
         CFBundleVersion: "1"
         CFBundleDisplayName: Vault
         UILaunchScreen:
-          UIColorName: ""
+          UIColorName: LaunchBackground
+          UIImageName: LaunchArt
+          UIImageRespectsSafeAreaInsets: true
         UIApplicationSceneManifest:
           UIApplicationSupportsMultipleScenes: false
         UISupportedInterfaceOrientations:
@@ -71,6 +73,9 @@ targets:
     dependencies:
       - target: VaultWidget
         embed: true
+      - sdk: AdServices.framework
+      - sdk: LocalAuthentication.framework
+      - sdk: UserNotifications.framework
 
   VaultWidget:
     type: app-extension

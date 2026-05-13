@@ -1,12 +1,29 @@
 import SwiftUI
 
-// §7 IA — three tabs.
+// §7 IA — three tabs. Mounts the demo banner and coachmark overlay when needed.
 struct MainTabView: View {
+    @Environment(AppSettings.self) private var settings
+
     @State private var selection: Tab = .dashboard
 
     enum Tab { case dashboard, envelopes, settings }
 
     var body: some View {
+        VStack(spacing: 0) {
+            if settings.demoModeActive {
+                DemoBannerView()
+            }
+            tabs
+        }
+        .overlay(alignment: .center) {
+            if !settings.hasSeenCoachmarks && selection == .dashboard {
+                CoachmarkOverlay()
+                    .ignoresSafeArea()
+            }
+        }
+    }
+
+    private var tabs: some View {
         TabView(selection: $selection) {
             DashboardView()
                 .tabItem {

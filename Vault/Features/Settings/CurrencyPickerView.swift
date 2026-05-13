@@ -1,18 +1,25 @@
 import SwiftUI
 
-// §12.8 — currency picker.
+// §12.8 — currency picker. Onboarding passes `onCompletion` to keep the
+// view inline rather than dismissing a sheet.
 struct CurrencyPickerView: View {
 
     @Environment(AppSettings.self) private var settings
     @Environment(\.dismiss) private var dismiss
     @State private var search: String = ""
 
+    var onCompletion: ((String) -> Void)? = nil
+
     var body: some View {
         List(filtered, id: \.self) { code in
             Button {
                 settings.currencyCode = code
                 Haptics.tap(.light)
-                dismiss()
+                if let onCompletion {
+                    onCompletion(code)
+                } else {
+                    dismiss()
+                }
             } label: {
                 HStack {
                     Text(code)

@@ -12,6 +12,8 @@ struct MonthlyIncomeSheet: View {
     @State private var amount: Double = 0
     @State private var loaded = false
 
+    var onCompletion: (() -> Void)? = nil
+
     var body: some View {
         NavigationStack {
             VStack(spacing: Theme.Spacing.lg) {
@@ -64,6 +66,10 @@ struct MonthlyIncomeSheet: View {
             context.insert(record)
         }
         Haptics.success()
-        dismiss()
+        if let onCompletion {
+            onCompletion()
+        } else {
+            dismiss()
+        }
     }
 }

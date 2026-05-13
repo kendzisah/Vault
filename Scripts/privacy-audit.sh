@@ -56,6 +56,18 @@ else
     pass "No CocoaPods artifacts"
 fi
 
+# -------- Check 2b: AttributionService must never use network APIs.
+ATTR_FILE="Vault/Services/AttributionService.swift"
+if [[ -f "$ATTR_FILE" ]]; then
+    leaks=$(grep -nE "URLSession|NWConnection|CFSocket|URLRequest" "$ATTR_FILE" || true)
+    if [[ -n "$leaks" ]]; then
+        fail "AttributionService.swift references network APIs:"
+        printf "%s\n" "$leaks" | sed 's/^/    /'
+    else
+        pass "AttributionService.swift has no network references"
+    fi
+fi
+
 # -------- Check 3: built binary contains no non-Apple network references.
 APP_PATH=""
 DERIVED="$HOME/Library/Developer/Xcode/DerivedData"

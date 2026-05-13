@@ -295,6 +295,12 @@ struct AddTransactionSheet: View {
         context.insert(tx)
         Haptics.transactionSaved()
         WidgetSnapshotWriter.write(context: context, settings: settings)
+        if !isIncome, let envelope = selectedEnvelope {
+            NotificationScheduler.shared.evaluateLowBalanceTriggers(
+                for: [envelope],
+                settings: settings
+            )
+        }
         dismiss()
     }
 }
