@@ -15,11 +15,16 @@ struct OnboardingFlowView: View {
             case .attribution:
                 AttributionSurveyView()
             case .paywallOrDemo:
+                #if DEBUG
+                // Paywall is gated off in dev builds; auto-advance past it.
+                Color.clear.onAppear { coordinator.resumePostPurchase() }
+                #else
                 if settings.paywallDismissedAt != nil {
                     SecondChancePaywallView(onPurchaseComplete: { coordinator.resumePostPurchase() })
                 } else {
                     PaywallView(onPurchaseComplete: { coordinator.resumePostPurchase() })
                 }
+                #endif
             case .currency:
                 CurrencyOnboardingStep()
             case .income:

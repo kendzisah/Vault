@@ -43,7 +43,11 @@ struct NotificationsOptInView: View {
                                 .foregroundStyle(Theme.primary)
                         }
                         .padding(Theme.Spacing.md)
-                        .background(Theme.warning.opacity(0.08), in: RoundedRectangle(cornerRadius: Theme.Shape.cardRadius))
+                        .background(Theme.warning.opacity(0.18), in: RoundedRectangle(cornerRadius: Theme.Shape.cardRadius))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: Theme.Shape.cardRadius)
+                                .stroke(Theme.warning.opacity(0.4), lineWidth: 0.6)
+                        )
                     }
                     .buttonStyle(.plain)
                 }
@@ -84,9 +88,8 @@ struct NotificationsControls: View {
 
         VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
             Toggle(OnboardingCopy.notifDailyToggle, isOn: $bound.notifDailyReminderEnabled)
-                .tint(Theme.primary)
-                .padding(Theme.Spacing.md)
-                .background(Theme.surface, in: RoundedRectangle(cornerRadius: Theme.Shape.cardRadius))
+                .tint(Theme.Aurora.violet)
+                .glassCard()
 
             if showsTimePicker, settings.notifDailyReminderEnabled {
                 HStack {
@@ -107,14 +110,12 @@ struct NotificationsControls: View {
             }
 
             Toggle(OnboardingCopy.notifLowBalanceToggle, isOn: $bound.notifLowBalanceEnabled)
-                .tint(Theme.primary)
-                .padding(Theme.Spacing.md)
-                .background(Theme.surface, in: RoundedRectangle(cornerRadius: Theme.Shape.cardRadius))
+                .tint(Theme.Aurora.violet)
+                .glassCard()
 
             Toggle(OnboardingCopy.notifEndOfPeriodToggle, isOn: $bound.notifEndOfPeriodEnabled)
-                .tint(Theme.primary)
-                .padding(Theme.Spacing.md)
-                .background(Theme.surface, in: RoundedRectangle(cornerRadius: Theme.Shape.cardRadius))
+                .tint(Theme.Aurora.violet)
+                .glassCard()
         }
     }
 

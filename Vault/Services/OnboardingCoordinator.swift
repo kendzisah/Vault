@@ -60,14 +60,20 @@ final class OnboardingCoordinator {
     func advance() {
         switch step {
         case .welcome:        go(to: .attribution)
-        case .attribution:    go(to: .paywallOrDemo)
-        case .paywallOrDemo:  go(to: .currency)        // post-purchase only
+        case .attribution:    go(to: .currency)
         case .currency:       go(to: .income)
         case .income:         go(to: .envelopeMethod)
         case .envelopeMethod: go(to: .firstEnvelope)
         case .firstEnvelope:  go(to: .faceID)
         case .faceID:         go(to: .notifications)
-        case .notifications:  go(to: .coachmarks)
+        case .notifications:
+            #if DEBUG
+            // Paywall gate is disabled in dev builds; skip straight to coachmarks.
+            go(to: .coachmarks)
+            #else
+            go(to: .paywallOrDemo)
+            #endif
+        case .paywallOrDemo:  go(to: .coachmarks)      // post-purchase only
         case .coachmarks:     finish()
         case .complete:       break
         }
@@ -130,9 +136,10 @@ final class OnboardingCoordinator {
         settings.demoModeActive = false
         settings.demoModeStartedAt = nil
         settings.paywallDismissedAt = nil
-        // Advance into the setup wizard if we're still in onboarding.
+        // Paywall is the final onboarding gate now — purchasing means setup is
+        // already done, so jump straight to coachmarks (which auto-completes).
         if !settings.hasCompletedOnboarding {
-            go(to: .currency)
+            go(to: .coachmarks)
         }
     }
 
@@ -156,13 +163,13 @@ final class OnboardingCoordinator {
         switch current {
         case .welcome:        return nil
         case .attribution:    return .welcome
-        case .paywallOrDemo:  return .attribution
-        case .currency:       return nil   // can't go back into paywall after purchase
+        case .currency:       return .attribution
         case .income:         return .currency
         case .envelopeMethod: return .income
         case .firstEnvelope:  return .envelopeMethod
         case .faceID:         return nil   // post-creation, no back
         case .notifications:  return .faceID
+        case .paywallOrDemo:  return nil   // setup is already locked in by this point
         case .coachmarks:     return nil
         case .complete:       return nil
         }

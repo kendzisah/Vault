@@ -1,9 +1,11 @@
 import Foundation
 import Observation
-import StoreKit
+import RevenueCat
 
-// §9 — StoreKit 2. Receipt verification uses the JWS signature (§9.4); no external endpoint.
-// Two products: lifetime non-consumable + annual auto-renewable subscription.
+// §9 — RevenueCat is the source of truth. We key on RC's `PackageType`
+// (`.lifetime` / `.annual`) rather than App Store product identifiers so
+// the app keeps working regardless of which underlying SKU the dashboard
+// attaches to each package.
 @Observable
 @MainActor
 final class PurchaseManager {
@@ -14,51 +16,73 @@ final class PurchaseManager {
         case error(String)
     }
 
-    private(set) var products: [String: Product] = [:]
+    private(set) var lifetimePackage: Package?
+    private(set) var annualPackage: Package?
     private(set) var phase: Phase = .idle
+    private(set) var hasActiveSubscription: Bool = false
+    private(set) var productsLoaded: Bool = false
 
-    var lifetimeProduct: Product? { products[ProductCatalog.lifetime] }
-    var annualProduct: Product?   { products[ProductCatalog.annual] }
+    var lifetimeProduct: StoreProduct? { lifetimePackage?.storeProduct }
+    var annualProduct: StoreProduct?   { annualPackage?.storeProduct }
 
-    private var transactionListener: Task<Void, Never>?
+    private var listenerTask: Task<Void, Never>?
     private weak var settings: AppSettings?
 
+    // §9.1 — pull the current offering and store packages by RC PackageType.
     func loadProducts() async {
         do {
-            let fetched = try await Product.products(for: Array(ProductCatalog.allIDs))
-            var byID: [String: Product] = [:]
-            for p in fetched { byID[p.id] = p }
-            products = byID
+            let offerings = try await Purchases.shared.offerings()
+            guard let offering = offerings.current ?? offerings.all.values.first else {
+                productsLoaded = true
+                phase = .error("No offering configured in RevenueCat. Check your dashboard's current offering.")
+                return
+            }
+            var lifetime: Package?
+            var annual: Package?
+            for package in offering.availablePackages {
+                switch package.packageType {
+                case .lifetime: if lifetime == nil { lifetime = package }
+                case .annual:   if annual   == nil { annual   = package }
+                default:        break
+                }
+            }
+            self.lifetimePackage = lifetime
+            self.annualPackage = annual
+            self.productsLoaded = true
+            if lifetime == nil && annual == nil {
+                phase = .error("Current offering has no Lifetime or Annual package.")
+            } else if phase != .purchasing {
+                phase = .idle
+            }
         } catch {
+            productsLoaded = true
             phase = .error(message(for: error))
         }
     }
 
-    // §9.2 — purchase flow. Caller picks which product.
-    func purchase(productID: String, into settings: AppSettings) async {
-        if products.isEmpty { await loadProducts() }
-        guard let product = products[productID] else {
+    // §9.2 — purchase flow. Always goes through an RC Package.
+    func purchase(packageType: PackageType, into settings: AppSettings) async {
+        if !productsLoaded { await loadProducts() }
+        let package: Package?
+        switch packageType {
+        case .lifetime: package = lifetimePackage
+        case .annual:   package = annualPackage
+        default:        package = nil
+        }
+        guard let package else {
             phase = .error("Couldn't reach the App Store. Check your connection and try again.")
             return
         }
         phase = .purchasing
         do {
-            let result = try await product.purchase()
-            switch result {
-            case let .success(.verified(transaction)):
-                await refreshEntitlement(into: settings)
-                await transaction.finish()
+            let result = try await Purchases.shared.purchase(package: package)
+            if result.userCancelled {
                 phase = .idle
-                NotificationCenter.default.post(name: .vaultPurchaseCompleted, object: nil)
-            case .success(.unverified):
-                phase = .error("We couldn't verify the purchase. Try again?")
-            case .userCancelled:
-                phase = .idle
-            case .pending:
-                phase = .error("Purchase pending — we'll let you know when it goes through.")
-            @unknown default:
-                phase = .idle
+                return
             }
+            await applyEntitlement(from: result.customerInfo, into: settings)
+            phase = .idle
+            NotificationCenter.default.post(name: .vaultPurchaseCompleted, object: nil)
         } catch {
             phase = .error(message(for: error))
         }
@@ -67,91 +91,74 @@ final class PurchaseManager {
     // §9.3 — restore. Silent on no-op; never errors at the user.
     func restore(into settings: AppSettings) async {
         do {
-            try await AppStore.sync()
-            await refreshEntitlement(into: settings)
+            let info = try await Purchases.shared.restorePurchases()
+            await applyEntitlement(from: info, into: settings)
         } catch {
             // Silent — §9.3.
         }
     }
 
-    // §9 — walks current entitlements and updates settings.isPurchased.
-    // Called on launch, on Transaction.updates, and on scenePhase .active.
+    // §9 — fetches latest CustomerInfo from RC and updates settings.isPurchased.
     func refreshEntitlement(into settings: AppSettings) async {
-        var entitlements: [StoreKit.Transaction] = []
-        for await result in StoreKit.Transaction.currentEntitlements {
-            if case let .verified(t) = result {
-                entitlements.append(t)
-            }
+        do {
+            let info = try await Purchases.shared.customerInfo()
+            await applyEntitlement(from: info, into: settings)
+        } catch {
+            // Network blip — don't blow away a previously known entitlement.
         }
-        let entitled = Self.entitled(in: entitlements, now: Date())
+    }
+
+    private func applyEntitlement(from info: CustomerInfo, into settings: AppSettings) async {
+        let entitled = !info.entitlements.active.isEmpty
         if settings.isPurchased != entitled {
             settings.isPurchased = entitled
             if entitled {
                 NotificationCenter.default.post(name: .vaultPurchaseCompleted, object: nil)
             }
         }
-        // Side-channel: track active subscription so Settings can hide/show "Manage subscription".
-        let hasActiveSub = entitlements.contains { t in
-            t.productID == ProductCatalog.annual
-                && t.revocationDate == nil
-                && (t.expirationDate.map { $0 > Date() } ?? false)
-        }
-        self.hasActiveSubscription = hasActiveSub
+        // A subscription entitlement has an expiration date; lifetime grants don't.
+        let hasSub = info.entitlements.active.values.contains { $0.expirationDate != nil }
+        self.hasActiveSubscription = hasSub
     }
 
-    private(set) var hasActiveSubscription: Bool = false
-
-    // §9 — pure entitlement resolver, exposed for tests.
-    nonisolated static func entitled(in transactions: [StoreKit.Transaction], now: Date) -> Bool {
-        for t in transactions {
-            guard ProductCatalog.allIDs.contains(t.productID) else { continue }
-            guard t.revocationDate == nil else { continue }
-            if let expires = t.expirationDate {
-                if expires > now { return true }
-            } else {
-                // Non-consumable (lifetime) — owned forever once verified.
-                return true
-            }
-        }
-        return false
-    }
-
-    // Production hardening — listens for entitlements that arrive after the
-    // purchase sheet closes (interrupted flows, ask-to-buy approvals,
-    // sub renewals, revocations).
     func startObservingTransactions(settings: AppSettings) async {
         self.settings = settings
         await loadProducts()
         await refreshEntitlement(into: settings)
-        transactionListener?.cancel()
-        transactionListener = Task { [weak self] in
-            for await result in StoreKit.Transaction.updates {
+        listenerTask?.cancel()
+        listenerTask = Task { [weak self] in
+            for await info in Purchases.shared.customerInfoStream {
                 guard let self else { return }
-                if case let .verified(transaction) = result {
-                    await self.applyEntitlement(transaction: transaction)
+                if let settings = await self.settings {
+                    await self.applyEntitlement(from: info, into: settings)
                 }
             }
         }
     }
 
-    private func applyEntitlement(transaction: StoreKit.Transaction) async {
-        guard let settings else {
-            await transaction.finish()
-            return
-        }
-        await refreshEntitlement(into: settings)
-        await transaction.finish()
-    }
-
     private func message(for error: Error) -> String {
-        if let storeError = error as? StoreKitError {
-            switch storeError {
-            case .userCancelled:            return "Cancelled."
-            case .networkError:             return "Couldn't reach the App Store. Check your connection and try again."
-            case .notAvailableInStorefront: return "Not available in your region."
-            default:                        return "Something went wrong. Try again?"
-            }
+        if let rcError = error as? RevenueCat.ErrorCode {
+            return message(for: rcError)
+        }
+        let nsError = error as NSError
+        if let code = RevenueCat.ErrorCode(rawValue: nsError.code) {
+            return message(for: code)
         }
         return "Something went wrong. Try again?"
+    }
+
+    private func message(for code: RevenueCat.ErrorCode) -> String {
+        switch code {
+        case .purchaseCancelledError:        return "Cancelled."
+        case .networkError:                  return "Couldn't reach the App Store. Check your connection and try again."
+        case .ineligibleError:               return "Not eligible for this offer."
+        case .paymentPendingError:           return "Purchase pending — we'll let you know when it goes through."
+        case .productNotAvailableForPurchaseError,
+             .productAlreadyPurchasedError:  return "Already purchased — try restore."
+        case .storeProblemError:             return "App Store is having trouble. Try again in a minute."
+        case .configurationError:            return "Purchase setup isn't ready yet. Try again in a minute."
+        case .offlineConnectionError:        return "Couldn't reach the App Store. Check your connection and try again."
+        default:                             return "Something went wrong. Try again?"
+        }
     }
 }

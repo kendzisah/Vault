@@ -16,27 +16,37 @@ struct MonthlyIncomeSheet: View {
 
     var body: some View {
         NavigationStack {
-            VStack(spacing: Theme.Spacing.lg) {
-                Text(MonthRange.current.displayLabel)
-                    .font(.caption)
-                    .foregroundStyle(Theme.textSecondary)
-                AmountTextField(
-                    amount: $amount,
-                    tint: Theme.success,
-                    maxDecimals: CurrencyFormatter.decimalDigits(for: settings.currencyCode)
-                )
-                .padding(.horizontal, Theme.Spacing.md)
-                Spacer(minLength: 0)
+            ZStack {
+                AuroraBackdrop().ignoresSafeArea()
+                VStack(spacing: Theme.Spacing.lg) {
+                    Text(MonthRange.current.displayLabel)
+                        .font(.caption2.weight(.semibold))
+                        .tracking(1.2)
+                        .textCase(.uppercase)
+                        .foregroundStyle(Theme.textSecondary)
+                    AmountField(
+                        amount: $amount,
+                        tint: Theme.Aurora.emerald,
+                        maxDecimals: CurrencyFormatter.decimalDigits(for: settings.currencyCode),
+                        currencyCode: settings.currencyCode
+                    )
+                    .padding(.horizontal, Theme.Spacing.md)
+                    Spacer(minLength: 0)
+                }
+                .padding(.top, Theme.Spacing.lg)
             }
-            .padding(.top, Theme.Spacing.lg)
             .navigationTitle("Monthly income")
             .navigationBarTitleDisplayMode(.inline)
+            .toolbarBackground(.hidden, for: .navigationBar)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") { dismiss() }
+                        .foregroundStyle(Theme.textPrimary)
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Save", action: save).fontWeight(.semibold)
+                    Button("Save", action: save)
+                        .fontWeight(.semibold)
+                        .foregroundStyle(Theme.Aurora.violet)
                 }
             }
             .onAppear { if !loaded { load() } }

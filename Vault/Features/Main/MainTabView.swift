@@ -1,19 +1,34 @@
 import SwiftUI
 
-// §7 IA — three tabs. Mounts the demo banner and coachmark overlay when needed.
+// §7 IA — three "tabs" implemented as a switch + GlassTabBar overlay so the
+// chrome can be a floating frosted capsule above the safe area.
 struct MainTabView: View {
     @Environment(AppSettings.self) private var settings
 
     @State private var selection: Tab = .dashboard
 
-    enum Tab { case dashboard, envelopes, settings }
+    enum Tab: Hashable { case dashboard, envelopes, settings }
+
+    private let items: [GlassTabBar<Tab>.Item] = [
+        .init(id: .dashboard, label: "Overview",  symbol: "chart.pie.fill"),
+        .init(id: .envelopes, label: "Envelopes", symbol: "tray.full.fill"),
+        .init(id: .settings,  label: "Settings",  symbol: "gearshape.fill")
+    ]
 
     var body: some View {
-        VStack(spacing: 0) {
-            if settings.demoModeActive {
-                DemoBannerView()
+        ZStack(alignment: .bottom) {
+            content
+            VStack(spacing: 0) {
+                if settings.demoModeActive {
+                    DemoBannerView()
+                }
+                GlassTabBar(selection: $selection, items: items)
+                    .padding(.bottom, 8)
             }
-            tabs
+            // Float the chrome at the actual bottom edge — don't let the
+            // system keyboard inset (lingering after a sheet dismisses) push
+            // the tab bar mid-screen.
+            .ignoresSafeArea(.keyboard, edges: .bottom)
         }
         .overlay(alignment: .center) {
             if !settings.hasSeenCoachmarks && selection == .dashboard {
@@ -23,29 +38,12 @@ struct MainTabView: View {
         }
     }
 
-    private var tabs: some View {
-        TabView(selection: $selection) {
-            DashboardView()
-                .tabItem {
-                    Label("Overview", systemImage: "chart.pie.fill")
-                }
-                .tag(Tab.dashboard)
-
-            EnvelopeListView()
-                .tabItem {
-                    Label("Envelopes", systemImage: "tray.full.fill")
-                }
-                .tag(Tab.envelopes)
-
-            SettingsView()
-                .tabItem {
-                    Label("Settings", systemImage: "gearshape.fill")
-                }
-                .tag(Tab.settings)
-        }
-        .tint(Theme.primary)
-        .onChange(of: selection) { _, _ in
-            Haptics.tap(.light)
+    @ViewBuilder
+    private var content: some View {
+        switch selection {
+        case .dashboard: DashboardView()
+        case .envelopes: EnvelopeListView()
+        case .settings:  SettingsView()
         }
     }
 }

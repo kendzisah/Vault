@@ -43,33 +43,39 @@ struct AppLockGate<Content: View>: View {
     }
 
     private var lockSurface: some View {
-        VStack(spacing: Theme.Spacing.lg) {
-            Image(systemName: "faceid")
-                .font(.system(size: 64))
-                .foregroundStyle(Theme.primary)
-            Text("Vault is locked")
-                .font(.title3.weight(.semibold))
-                .foregroundStyle(Theme.textPrimary)
-            if let errorMessage {
-                Text(errorMessage)
-                    .font(.footnote)
-                    .foregroundStyle(Theme.danger)
-                    .multilineTextAlignment(.center)
-                    .padding(.horizontal, Theme.Spacing.lg)
+        ZStack {
+            AuroraBackdrop().ignoresSafeArea()
+            VStack(spacing: Theme.Spacing.lg) {
+                Image("VaultLogoMark")
+                    .resizable()
+                    .interpolation(.high)
+                    .aspectRatio(contentMode: .fit)
+                    .frame(width: 140, height: 140)
+                    .shadow(color: Theme.Aurora.violet.opacity(0.55), radius: 24, y: 12)
+
+                VStack(spacing: 6) {
+                    Image(systemName: "faceid")
+                        .font(.system(size: 40))
+                        .foregroundStyle(.white)
+                        .shadow(color: Theme.Aurora.violet.opacity(0.6), radius: 8)
+                    Text("Vault is locked")
+                        .font(.system(.title3, design: .rounded).weight(.semibold))
+                        .foregroundStyle(Theme.textPrimary)
+                }
+                if let errorMessage {
+                    Text(errorMessage)
+                        .font(.footnote)
+                        .foregroundStyle(Theme.danger)
+                        .multilineTextAlignment(.center)
+                        .padding(.horizontal, Theme.Spacing.lg)
+                }
+                PrimaryActionButton(action: authenticate, isEnabled: !prompting) {
+                    Text("Unlock")
+                }
+                .frame(maxWidth: 220)
             }
-            Button {
-                authenticate()
-            } label: {
-                Text("Unlock")
-                    .font(.headline)
-                    .foregroundStyle(.white)
-                    .frame(minWidth: 160, minHeight: 50)
-                    .background(Theme.primary, in: RoundedRectangle(cornerRadius: Theme.Shape.buttonRadius))
-            }
-            .disabled(prompting)
+            .padding(.horizontal, Theme.Spacing.lg)
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Theme.background.ignoresSafeArea())
     }
 
     private func authenticate() {

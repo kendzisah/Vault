@@ -1,6 +1,7 @@
 import SwiftUI
 
-// §5.11 — sticky top banner shown while demo mode is active.
+// §5.11 — sticky banner shown while demo mode is active. Glass capsule
+// that matches the floating tab bar's inset for visual cohesion.
 struct DemoBannerView: View {
 
     @Environment(AppSettings.self) private var settings
@@ -16,18 +17,41 @@ struct DemoBannerView: View {
         } label: {
             HStack(spacing: Theme.Spacing.sm) {
                 Image(systemName: "info.circle.fill")
+                    .foregroundStyle(.white)
+                    .font(.subheadline.weight(.semibold))
                 Text(OnboardingCopy.demoBannerLabel)
                     .font(.subheadline.weight(.semibold))
-                Spacer()
+                    .foregroundStyle(.white)
+                    .lineLimit(1)
+                Spacer(minLength: 0)
                 Image(systemName: "chevron.right")
+                    .foregroundStyle(.white.opacity(0.75))
+                    .font(.footnote.weight(.bold))
             }
-            .foregroundStyle(.white)
             .padding(.horizontal, Theme.Spacing.md)
-            .padding(.vertical, Theme.Spacing.sm)
-            .frame(maxWidth: .infinity)
-            .background(Theme.warning)
+            .padding(.vertical, 11)
+            .background(
+                Capsule(style: .continuous)
+                    .fill(
+                        LinearGradient(
+                            colors: [
+                                Theme.warning.opacity(0.85),
+                                Theme.Aurora.magenta.opacity(0.85)
+                            ],
+                            startPoint: .leading,
+                            endPoint: .trailing
+                        )
+                    )
+            )
+            .overlay(
+                Capsule(style: .continuous)
+                    .stroke(Color.white.opacity(0.28), lineWidth: 0.75)
+            )
+            .shadow(color: Theme.Aurora.magenta.opacity(0.4), radius: 16, y: 8)
         }
         .buttonStyle(.plain)
+        .padding(.horizontal, Theme.Spacing.lg)
+        .padding(.bottom, 6)
         .accessibilityLabel(OnboardingCopy.demoBannerLabel)
         .confirmationDialog(
             OnboardingCopy.demoExitTitle,

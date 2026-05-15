@@ -9,7 +9,7 @@ enum WidgetSnapshotWriter {
 
     static func write(context: ModelContext, settings: AppSettings) {
         guard let defaults = UserDefaults(suiteName: SnapshotPayload.appGroup) else { return }
-        let interval = MonthRange.current.interval
+        let monthInterval = MonthRange.current.interval
 
         let envelopeFetch = FetchDescriptor<Envelope>(
             predicate: #Predicate { !$0.isArchived },
@@ -17,17 +17,22 @@ enum WidgetSnapshotWriter {
         )
         let envelopes = (try? context.fetch(envelopeFetch)) ?? []
 
-        let totalBudgeted = envelopes.reduce(0) { $0 + $1.budgetedAmount }
-        let totalSpent = envelopes.reduce(0) { $0 + $1.spent(in: interval) }
+        // Monthly-equivalent budget so mixed-cycle envelopes compare apples-to-apples.
+        let totalBudgeted = envelopes.reduce(0) { $0 + $1.monthlyBudgetEquivalent }
+        // Spend rolls up across the calendar month for the widget's at-a-glance feel.
+        let totalSpent = envelopes.reduce(0) { $0 + $1.spent(in: monthInterval) }
         let totalLeft = totalBudgeted - totalSpent
         let fraction = totalBudgeted > 0 ? min(totalSpent / totalBudgeted, 1.0) : 0
 
-        // Top 3 by spend within the visible month.
+        // Top 3 by spend within each envelope's current cycle, so weekly/biweekly
+        // envelopes report "this period" rather than "this calendar month."
         struct Spend {
             let envelope: Envelope
             let spent: Double
         }
-        let pairs: [Spend] = envelopes.map { Spend(envelope: $0, spent: $0.spent(in: interval)) }
+        let pairs: [Spend] = envelopes.map {
+            Spend(envelope: $0, spent: $0.spent(in: $0.currentCycleInterval()))
+        }
         let topPairs = pairs.sorted { $0.spent > $1.spent }.prefix(3)
         let top: [SnapshotPayload.TopEnvelope] = topPairs.map { pair in
             let env = pair.envelope

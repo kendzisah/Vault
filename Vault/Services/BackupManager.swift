@@ -46,6 +46,9 @@ struct EnvelopeBackup: Codable {
     let sortOrder: Int
     let isArchived: Bool
     let createdAt: Date
+    // Optional so v1 backup files (which predate cycles) decode cleanly.
+    let resetCycle: String?
+    let cycleAnchor: Date?
 }
 
 struct TransactionBackup: Codable {
@@ -122,7 +125,9 @@ enum BackupManager {
                     icon: env.icon,
                     sortOrder: env.sortOrder,
                     isArchived: env.isArchived,
-                    createdAt: env.createdAt
+                    createdAt: env.createdAt,
+                    resetCycle: env.resetCycle,
+                    cycleAnchor: env.cycleAnchor
                 )
             },
             transactions: transactions.map { tx in
@@ -188,6 +193,8 @@ enum BackupManager {
         // Re-insert envelopes first so transaction relationships can resolve.
         var envelopesByID: [UUID: Envelope] = [:]
         for backupEnv in backup.envelopes {
+            let cycle = backupEnv.resetCycle
+                .flatMap { BudgetCycle(rawValue: $0) } ?? .monthly
             let envelope = Envelope(
                 id: backupEnv.id,
                 name: backupEnv.name,
@@ -196,7 +203,9 @@ enum BackupManager {
                 icon: backupEnv.icon,
                 sortOrder: backupEnv.sortOrder,
                 isArchived: backupEnv.isArchived,
-                createdAt: backupEnv.createdAt
+                createdAt: backupEnv.createdAt,
+                resetCycle: cycle,
+                cycleAnchor: backupEnv.cycleAnchor
             )
             context.insert(envelope)
             envelopesByID[backupEnv.id] = envelope

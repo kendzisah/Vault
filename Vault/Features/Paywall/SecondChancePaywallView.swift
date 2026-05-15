@@ -1,9 +1,8 @@
 import SwiftUI
-import StoreKit
+import RevenueCat
 
 // §5.3 — shown the next time the paywall would appear, after a user tapped
-// "Maybe later" on the regular paywall. Same products, softer framing,
-// "Stay in the demo" instead of "Maybe later" so we don't loop forever.
+// "Maybe later" on the regular paywall.
 struct SecondChancePaywallView: View {
 
     @Environment(AppSettings.self) private var settings
@@ -22,7 +21,7 @@ struct SecondChancePaywallView: View {
 
                 VStack(spacing: Theme.Spacing.xs) {
                     Text(OnboardingCopy.secondChanceHeadline)
-                        .font(.title.weight(.bold))
+                        .font(.system(.title, design: .rounded).weight(.bold))
                         .foregroundStyle(Theme.textPrimary)
                         .multilineTextAlignment(.center)
                     Text(OnboardingCopy.secondChanceBody)
@@ -42,8 +41,8 @@ struct SecondChancePaywallView: View {
                 Button("Restore Purchase") {
                     Task { await purchase.restore(into: settings) }
                 }
-                .font(.subheadline)
-                .foregroundStyle(Theme.primary)
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(Theme.Aurora.violet)
 
                 Button {
                     Haptics.tap(.light)
@@ -59,9 +58,9 @@ struct SecondChancePaywallView: View {
                 Spacer(minLength: Theme.Spacing.xl)
             }
         }
-        .background(Theme.background)
+        .scrollContentBackground(.hidden)
         .task {
-            if purchase.products.isEmpty {
+            if !purchase.productsLoaded {
                 await purchase.loadProducts()
             }
         }
@@ -75,11 +74,15 @@ struct SecondChancePaywallView: View {
     private var hero: some View {
         ZStack {
             Circle()
-                .fill(Theme.primary.opacity(0.10))
+                .fill(Theme.Aurora.violet.opacity(0.18))
+                .frame(width: 168, height: 168)
+                .blur(radius: 12)
+            Image("VaultLogoMark")
+                .resizable()
+                .interpolation(.high)
+                .aspectRatio(contentMode: .fit)
                 .frame(width: 132, height: 132)
-            Image(systemName: "heart.text.square.fill")
-                .font(.system(size: 52, weight: .semibold))
-                .foregroundStyle(Theme.primary)
+                .shadow(color: Theme.Aurora.magenta.opacity(0.5), radius: 24, y: 12)
         }
         .accessibilityHidden(true)
     }
@@ -88,7 +91,8 @@ struct SecondChancePaywallView: View {
         PaywallTierSelector(
             selection: $selectedTier,
             annual: purchase.annualProduct,
-            lifetime: purchase.lifetimeProduct
+            lifetime: purchase.lifetimeProduct,
+            productsLoaded: purchase.productsLoaded
         )
     }
 
@@ -103,41 +107,29 @@ struct SecondChancePaywallView: View {
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, Theme.Spacing.sm)
                     .padding(.horizontal, Theme.Spacing.md)
-                    .background(Theme.danger.opacity(0.08),
+                    .background(Theme.danger.opacity(0.12),
                                 in: RoundedRectangle(cornerRadius: Theme.Shape.buttonRadius))
             }
 
-            Button {
-                Task { await beginPurchase() }
-            } label: {
-                ZStack {
-                    if purchase.phase == .purchasing {
-                        HStack(spacing: Theme.Spacing.sm) {
-                            ProgressView().controlSize(.small).tint(.white)
-                            Text("Processing…")
-                        }
-                    } else {
-                        Text(OnboardingCopy.paywallContinueCTA)
-                    }
-                }
-                .font(.headline)
-                .foregroundStyle(.white)
-                .frame(maxWidth: .infinity, minHeight: 54)
-                .background(Theme.primary, in: RoundedRectangle(cornerRadius: Theme.Shape.buttonRadius))
+            PrimaryActionButton(
+                action: { Task { await beginPurchase() } },
+                isLoading: purchase.phase == .purchasing,
+                isEnabled: selectedPackageType != nil
+            ) {
+                Text(OnboardingCopy.paywallContinueCTA)
             }
-            .disabled(purchase.phase == .purchasing || selectedProductID == nil)
         }
     }
 
-    private var selectedProductID: String? {
+    private var selectedPackageType: PackageType? {
         switch selectedTier {
-        case .annual:   return purchase.annualProduct?.id
-        case .lifetime: return purchase.lifetimeProduct?.id
+        case .annual:   return purchase.annualPackage != nil ? .annual : nil
+        case .lifetime: return purchase.lifetimePackage != nil ? .lifetime : nil
         }
     }
 
     private func beginPurchase() async {
-        guard let id = selectedProductID else { return }
-        await purchase.purchase(productID: id, into: settings)
+        guard let type = selectedPackageType else { return }
+        await purchase.purchase(packageType: type, into: settings)
     }
 }

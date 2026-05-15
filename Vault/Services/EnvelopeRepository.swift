@@ -11,6 +11,8 @@ enum EnvelopeRepository {
         budgetedAmount: Double,
         colorHex: String,
         icon: String,
+        cycle: BudgetCycle = .monthly,
+        cycleAnchor: Date? = nil,
         in context: ModelContext
     ) -> Envelope {
         let descriptor = FetchDescriptor<Envelope>(
@@ -22,7 +24,9 @@ enum EnvelopeRepository {
             budgetedAmount: budgetedAmount,
             colorHex: colorHex,
             icon: icon,
-            sortOrder: lastSort + 1
+            sortOrder: lastSort + 1,
+            resetCycle: cycle,
+            cycleAnchor: cycleAnchor
         )
         context.insert(envelope)
         return envelope

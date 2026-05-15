@@ -15,47 +15,46 @@ struct BackupRestoreView: View {
     @State private var exportedURL: URL?
 
     var body: some View {
-        Section("Data") {
-            Button {
-                exportBackup()
-            } label: {
-                Label {
-                    VStack(alignment: .leading) {
-                        Text("Export Backup")
-                            .foregroundStyle(Theme.textPrimary)
-                        Text("Encrypted .vaultbackup file")
-                            .font(.caption)
-                            .foregroundStyle(Theme.textSecondary)
-                    }
-                } icon: {
-                    Image(systemName: "arrow.up.doc")
-                }
-            }
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Data")
+                .font(.caption2.weight(.semibold))
+                .tracking(1.2)
+                .textCase(.uppercase)
+                .foregroundStyle(Theme.textSecondary)
+                .padding(.horizontal, 4)
 
-            Button {
-                showingImport = true
-            } label: {
-                Label {
-                    VStack(alignment: .leading) {
-                        Text("Import Backup")
-                            .foregroundStyle(Theme.textPrimary)
-                        Text("Restore from .vaultbackup")
-                            .font(.caption)
-                            .foregroundStyle(Theme.textSecondary)
-                    }
-                } icon: {
-                    Image(systemName: "arrow.down.doc")
+            VStack(spacing: 0) {
+                Button { exportBackup() } label: {
+                    backupRow(icon: "arrow.up.doc.fill",
+                              title: "Export backup",
+                              subtitle: "Encrypted .vaultbackup file",
+                              tint: Theme.Aurora.emerald)
                 }
-            }
+                .buttonStyle(.plain)
 
-            HStack {
-                Text("Last backup")
-                    .foregroundStyle(Theme.textSecondary)
-                Spacer()
-                Text(lastBackupString)
-                    .foregroundStyle(Theme.textSecondary)
-                    .font(.subheadline.monospacedDigit())
+                divider
+
+                Button { showingImport = true } label: {
+                    backupRow(icon: "arrow.down.doc.fill",
+                              title: "Import backup",
+                              subtitle: "Restore from .vaultbackup",
+                              tint: Theme.Aurora.violet)
+                }
+                .buttonStyle(.plain)
+
+                divider
+
+                HStack {
+                    Text("Last backup")
+                        .foregroundStyle(Theme.textPrimary)
+                    Spacer()
+                    Text(lastBackupString)
+                        .foregroundStyle(Theme.textSecondary)
+                        .font(.subheadline.monospacedDigit())
+                }
+                .padding(Theme.Spacing.md)
             }
+            .glassCard(padding: 0)
         }
         .alert("Export failed", isPresented: errorBinding($exportError)) {
             Button("OK", role: .cancel) { exportError = nil }
@@ -96,6 +95,44 @@ struct BackupRestoreView: View {
         } message: {
             Text("This can't be undone.")
         }
+    }
+
+    private func backupRow(icon: String, title: String, subtitle: String, tint: Color) -> some View {
+        HStack(spacing: Theme.Spacing.md) {
+            ZStack {
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .fill(LinearGradient(colors: [tint.opacity(0.35), tint.opacity(0.15)],
+                                         startPoint: .topLeading, endPoint: .bottomTrailing))
+                    .frame(width: 36, height: 36)
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 10, style: .continuous)
+                            .stroke(Color.white.opacity(0.18), lineWidth: 0.5)
+                    )
+                Image(systemName: icon)
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(.white)
+            }
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title)
+                    .foregroundStyle(Theme.textPrimary)
+                    .font(.body.weight(.medium))
+                Text(subtitle)
+                    .font(.caption)
+                    .foregroundStyle(Theme.textSecondary)
+            }
+            Spacer()
+            Image(systemName: "chevron.right")
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(Theme.textTertiary)
+        }
+        .padding(Theme.Spacing.md)
+    }
+
+    private var divider: some View {
+        Rectangle()
+            .fill(Color.white.opacity(0.06))
+            .frame(height: 0.5)
+            .padding(.leading, Theme.Spacing.md)
     }
 
     private var lastBackupString: String {

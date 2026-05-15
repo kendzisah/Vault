@@ -30,8 +30,7 @@ struct DonutChartView: View {
                 }
             }
         }
-        .padding(Theme.Spacing.md)
-        .background(Theme.surface, in: RoundedRectangle(cornerRadius: Theme.Shape.cardRadius))
+        .glassCard()
         .accessibilityElement(children: .combine)
         .accessibilityLabel("Spending breakdown by envelope")
         .accessibilityValue(accessibilitySummary(total: total))

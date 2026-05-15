@@ -55,7 +55,7 @@ struct OnboardingChrome<Content: View>: View {
                 VStack(alignment: .leading, spacing: Theme.Spacing.lg) {
                     if let title {
                         Text(title)
-                            .font(.title2.weight(.bold))
+                            .font(.system(.title2, design: .rounded).weight(.bold))
                             .foregroundStyle(Theme.textPrimary)
                             .frame(maxWidth: .infinity, alignment: .leading)
                     }
@@ -71,9 +71,9 @@ struct OnboardingChrome<Content: View>: View {
                 .padding(.horizontal, Theme.Spacing.lg)
                 .padding(.bottom, Theme.Spacing.xl)
             }
+            .scrollContentBackground(.hidden)
             footer
         }
-        .background(Theme.background.ignoresSafeArea())
     }
 
     private var header: some View {
@@ -118,8 +118,8 @@ struct OnboardingChrome<Content: View>: View {
         HStack(spacing: 6) {
             ForEach(0..<totalSteps, id: \.self) { i in
                 Capsule()
-                    .fill(i == currentStep ? Theme.primary : Theme.separator)
-                    .frame(width: i == currentStep ? 18 : 6, height: 6)
+                    .fill(i == currentStep ? AnyShapeStyle(Theme.Gradient.auroraButton) : AnyShapeStyle(Color.white.opacity(0.15)))
+                    .frame(width: i == currentStep ? 22 : 6, height: 6)
                     .animation(.easeInOut(duration: 0.18), value: currentStep)
             }
         }
@@ -130,23 +130,15 @@ struct OnboardingChrome<Content: View>: View {
     private var footer: some View {
         VStack(spacing: Theme.Spacing.sm) {
             if let primaryTitle, let onPrimary {
-                Button(action: { Haptics.tap(.medium); onPrimary() }) {
+                PrimaryActionButton(action: onPrimary, isEnabled: primaryEnabled) {
                     Text(primaryTitle)
-                        .font(.headline)
-                        .foregroundStyle(.white)
-                        .frame(maxWidth: .infinity, minHeight: 54)
-                        .background(
-                            primaryEnabled ? Theme.primary : Theme.primary.opacity(0.4),
-                            in: RoundedRectangle(cornerRadius: Theme.Shape.buttonRadius)
-                        )
                 }
-                .disabled(!primaryEnabled)
             }
             if let secondaryTitle, let onSecondary {
                 Button(action: { Haptics.tap(.light); onSecondary() }) {
                     Text(secondaryTitle)
-                        .font(.subheadline.weight(.medium))
-                        .foregroundStyle(Theme.primary)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(Theme.Aurora.violet)
                         .frame(maxWidth: .infinity, minHeight: 44)
                 }
             }

@@ -1,7 +1,6 @@
 import SwiftUI
 
 // §5.1 — three-slide carousel with persistent CTAs visible from any slide.
-// Skip top-right routes straight to paywall step.
 struct WelcomeCarouselView: View {
 
     @Environment(AppSettings.self) private var settings
@@ -23,37 +22,22 @@ struct WelcomeCarouselView: View {
         .init(headline: OnboardingCopy.welcomeSlide1Headline,
               body: OnboardingCopy.welcomeSlide1Body,
               symbol: "lock.shield.fill",
-              tint: Theme.primary),
+              tint: Theme.Aurora.violet),
         .init(headline: OnboardingCopy.welcomeSlide2Headline,
               body: OnboardingCopy.welcomeSlide2Body,
-              symbol: "wifi.slash",
-              tint: Theme.success),
+              symbol: "iphone",
+              tint: Theme.Aurora.emerald),
         .init(headline: OnboardingCopy.welcomeSlide3Headline,
               body: OnboardingCopy.welcomeSlide3Body,
               symbol: "lock.rotation",
-              tint: Theme.warning)
+              tint: Theme.Aurora.magenta)
     ]
 
     var body: some View {
         VStack(spacing: 0) {
-            HStack {
-                Spacer()
-                Button {
-                    Haptics.tap(.light)
-                    coordinator.goToPaywallStep()
-                } label: {
-                    Text(OnboardingCopy.skipLabel)
-                        .font(.subheadline.weight(.medium))
-                        .foregroundStyle(Theme.textSecondary)
-                        .frame(minHeight: Theme.Shape.minTapTarget)
-                        .padding(.horizontal, Theme.Spacing.md)
-                }
-                .accessibilityHint("Skip directly to the paywall.")
-            }
-
             TabView(selection: $slide) {
                 ForEach(slides.indices, id: \.self) { i in
-                    slideView(slides[i])
+                    slideView(slides[i], index: i)
                         .tag(i)
                         .accessibilityElement(children: .combine)
                 }
@@ -63,31 +47,18 @@ struct WelcomeCarouselView: View {
             .frame(maxHeight: .infinity)
 
             VStack(spacing: Theme.Spacing.sm) {
-                Button {
-                    Haptics.tap(.medium)
-                    coordinator.goToPaywallStep()
-                } label: {
-                    Text(OnboardingCopy.unlockCTA)
-                        .font(.headline)
-                        .foregroundStyle(.white)
-                        .frame(maxWidth: .infinity, minHeight: 54)
-                        .background(Theme.primary, in: RoundedRectangle(cornerRadius: Theme.Shape.buttonRadius))
+                PrimaryActionButton(action: {
+                    coordinator.advance()
+                }) {
+                    Text("Get Started")
                 }
-                .accessibilityHint("Open the paywall to purchase Vault.")
+                .accessibilityHint("Continue to set up your budget.")
 
-                Button {
-                    Haptics.tap(.light)
+                SecondaryActionButton(action: {
                     host.switchToDemo()
                     coordinator.enterDemo()
-                } label: {
+                }) {
                     Text(OnboardingCopy.demoCTA)
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(Theme.primary)
-                        .frame(maxWidth: .infinity, minHeight: 54)
-                        .background(
-                            Theme.primaryLight,
-                            in: RoundedRectangle(cornerRadius: Theme.Shape.buttonRadius)
-                        )
                 }
                 .accessibilityHint("Try Vault with a sample budget.")
 
@@ -97,7 +68,7 @@ struct WelcomeCarouselView: View {
                     }
                 } label: {
                     Text(OnboardingCopy.restoreCTA)
-                        .font(.subheadline)
+                        .font(.subheadline.weight(.medium))
                         .foregroundStyle(Theme.textSecondary)
                         .frame(minHeight: 44)
                 }
@@ -105,35 +76,58 @@ struct WelcomeCarouselView: View {
             .padding(.horizontal, Theme.Spacing.lg)
             .padding(.bottom, Theme.Spacing.lg)
         }
-        .background(Theme.background.ignoresSafeArea())
         .animation(reduceMotion ? nil : .easeInOut(duration: 0.18), value: slide)
     }
 
-    private func slideView(_ slide: Slide) -> some View {
+    private func slideView(_ slide: Slide, index: Int) -> some View {
         VStack(spacing: Theme.Spacing.lg) {
-            Spacer(minLength: Theme.Spacing.xl)
+            Spacer(minLength: Theme.Spacing.md)
             ZStack {
-                Circle()
-                    .stroke(slide.tint.opacity(0.12), style: .init(lineWidth: 1, dash: [4, 4]))
-                    .frame(width: 196, height: 196)
-                RoundedRectangle(cornerRadius: 28, style: .continuous)
-                    .fill(LinearGradient(
-                        colors: [slide.tint, slide.tint.opacity(0.78)],
-                        startPoint: .topLeading, endPoint: .bottomTrailing
-                    ))
-                    .frame(width: 120, height: 120)
-                    .overlay {
+                if index == 0 {
+                    MockupBackdrop()
+                        .frame(width: 340, height: 280)
+                }
+
+                RadialGradient(
+                    colors: [slide.tint.opacity(0.35), .clear],
+                    center: .center,
+                    startRadius: 30,
+                    endRadius: 180
+                )
+                .frame(width: 280, height: 280)
+                .blendMode(.plusLighter)
+
+                if index == 0 {
+                    Image("VaultLogoMark")
+                        .resizable()
+                        .interpolation(.high)
+                        .aspectRatio(contentMode: .fit)
+                        .frame(width: 168, height: 168)
+                        .shadow(color: slide.tint.opacity(0.6), radius: 28, y: 14)
+                } else {
+                    ZStack {
+                        Circle()
+                            .fill(
+                                LinearGradient(colors: [slide.tint, slide.tint.opacity(0.5)],
+                                               startPoint: .topLeading, endPoint: .bottomTrailing)
+                            )
+                            .frame(width: 140, height: 140)
+                            .overlay(
+                                Circle().stroke(Color.white.opacity(0.22), lineWidth: 0.8)
+                            )
+                            .shadow(color: slide.tint.opacity(0.55), radius: 28, y: 14)
                         Image(systemName: slide.symbol)
-                            .font(.system(size: 56, weight: .semibold))
+                            .font(.system(size: 64, weight: .semibold))
                             .foregroundStyle(.white)
+                            .shadow(color: slide.tint.opacity(0.7), radius: 8)
                     }
-                    .shadow(color: slide.tint.opacity(0.35), radius: 24, y: 12)
+                }
             }
             .accessibilityHidden(true)
 
             VStack(spacing: Theme.Spacing.sm) {
                 Text(slide.headline)
-                    .font(.title.weight(.bold))
+                    .font(.system(.title, design: .rounded).weight(.bold))
                     .foregroundStyle(Theme.textPrimary)
                     .multilineTextAlignment(.center)
                 Text(slide.body)
@@ -143,7 +137,63 @@ struct WelcomeCarouselView: View {
             }
             .padding(.horizontal, Theme.Spacing.lg)
 
-            Spacer(minLength: Theme.Spacing.xl)
+            Spacer(minLength: Theme.Spacing.md)
         }
+    }
+}
+
+// Three tilted glass envelope-chip mockups behind the slide-1 hero.
+private struct MockupBackdrop: View {
+    var body: some View {
+        ZStack {
+            chip(icon: "cart.fill",   name: "Groceries", amount: "$240",   tint: Theme.envelopeColors[1])
+                .rotationEffect(.degrees(-8))
+                .offset(x: -110, y: -100)
+            chip(icon: "house.fill",  name: "Rent",      amount: "$1,800", tint: Theme.envelopeColors[2])
+                .rotationEffect(.degrees(12))
+                .offset(x: 102, y: -10)
+            chip(icon: "fork.knife",  name: "Dining",    amount: "$85",    tint: Theme.envelopeColors[3])
+                .rotationEffect(.degrees(-4))
+                .offset(x: -90, y: 96)
+        }
+        .opacity(0.85)
+        .blur(radius: 1)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+
+    private func chip(icon: String, name: String, amount: String, tint: Color) -> some View {
+        HStack(spacing: 10) {
+            ZStack {
+                Circle()
+                    .fill(LinearGradient(colors: [tint, tint.opacity(0.6)],
+                                         startPoint: .topLeading, endPoint: .bottomTrailing))
+                    .frame(width: 30, height: 30)
+                    .overlay(Circle().stroke(Color.white.opacity(0.22), lineWidth: 0.6))
+                Image(systemName: icon)
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(.white)
+            }
+            VStack(alignment: .leading, spacing: 1) {
+                Text(name)
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(Theme.textPrimary)
+                Text(amount)
+                    .font(.caption2)
+                    .foregroundStyle(Theme.textSecondary)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 10)
+        .frame(width: 148)
+        .background(
+            RoundedRectangle(cornerRadius: 16, style: .continuous).fill(.ultraThinMaterial)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .stroke(Color.white.opacity(0.18), lineWidth: 0.6)
+        )
+        .shadow(color: .black.opacity(0.3), radius: 14, y: 8)
     }
 }

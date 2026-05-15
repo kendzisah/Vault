@@ -25,53 +25,50 @@ struct AddTransactionSheet: View {
     @State private var showingDatePicker = false
     @State private var bannerDismissed = false
 
-    @FocusState private var noteFocused: Bool
-
     var body: some View {
         NavigationStack {
-            VStack(spacing: 0) {
-                modeSwitch
-                ScrollView {
-                    VStack(spacing: Theme.Spacing.md) {
-                        amountSection
-                        if let suggestion = matchingSuggestion {
-                            suggestionBanner(for: suggestion)
+            ZStack {
+                AuroraBackdrop().ignoresSafeArea()
+                VStack(spacing: 0) {
+                    modeSwitch
+                    ScrollView {
+                        VStack(spacing: Theme.Spacing.md) {
+                            amountSection
+                            if let suggestion = matchingSuggestion {
+                                suggestionBanner(for: suggestion)
+                            }
+                            noteField
+                            if !isIncome {
+                                EnvelopeChipStrip(envelopes: envelopes, selection: $selectedEnvelope)
+                            }
+                            dateRow
+                            if let envelope = selectedEnvelope, !isIncome {
+                                addingToCard(envelope: envelope)
+                            }
                         }
-                        noteField
-                        if !isIncome {
-                            EnvelopeChipStrip(envelopes: envelopes, selection: $selectedEnvelope)
-                        }
-                        dateRow
-                        if let envelope = selectedEnvelope, !isIncome {
-                            addingToCard(envelope: envelope)
-                        }
+                        .padding(.vertical, Theme.Spacing.md)
                     }
-                    .padding(.vertical, Theme.Spacing.md)
+                    .scrollContentBackground(.hidden)
+                    primaryCTA
+                        .padding(.horizontal, Theme.Spacing.md)
+                        .padding(.vertical, Theme.Spacing.sm)
                 }
-                AmountTextField(
-                    amount: $amount,
-                    tint: isIncome ? Theme.success : Theme.primary,
-                    maxDecimals: CurrencyFormatter.decimalDigits(for: settings.currencyCode)
-                )
-                .padding(.horizontal, Theme.Spacing.md)
-                primaryCTA
-                    .padding(.horizontal, Theme.Spacing.md)
-                    .padding(.vertical, Theme.Spacing.sm)
-                    .background(Theme.background)
             }
             .navigationTitle("New entry")
             .navigationBarTitleDisplayMode(.inline)
+            .toolbarBackground(.hidden, for: .navigationBar)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") { dismiss() }
+                        .foregroundStyle(Theme.textPrimary)
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save", action: save)
                         .disabled(!canSave)
                         .fontWeight(.semibold)
+                        .foregroundStyle(Theme.Aurora.violet)
                 }
             }
-            .background(Theme.background)
             .onAppear(perform: prefill)
             .onChange(of: note) { _, newValue in
                 if newValue.isEmpty { bannerDismissed = false }
@@ -97,19 +94,23 @@ struct AddTransactionSheet: View {
     }
 
     private var amountSection: some View {
-        VStack(spacing: 4) {
+        VStack(spacing: 6) {
             Text(modeSubline)
-                .font(.caption)
+                .font(.caption2.weight(.semibold))
+                .tracking(1.2)
+                .textCase(.uppercase)
                 .foregroundStyle(Theme.textSecondary)
-            Text(displayAmount)
-                .font(.system(size: 52, weight: .bold, design: .rounded))
-                .monospacedDigit()
-                .foregroundStyle(isIncome ? Theme.success : Theme.primary)
-                .lineLimit(1)
-                .minimumScaleFactor(0.6)
+            AmountField(
+                amount: $amount,
+                tint: isIncome ? Theme.success : Theme.Aurora.violet,
+                maxDecimals: CurrencyFormatter.decimalDigits(for: settings.currencyCode),
+                currencyCode: settings.currencyCode,
+                autofocus: true,
+                prefix: isIncome ? "+" : ""
+            )
         }
-        .padding(.vertical, Theme.Spacing.sm)
         .frame(maxWidth: .infinity)
+        .padding(.horizontal, Theme.Spacing.md)
     }
 
     private var noteField: some View {
@@ -117,11 +118,10 @@ struct AddTransactionSheet: View {
             Image(systemName: "pencil")
                 .foregroundStyle(Theme.textSecondary)
             TextField(isIncome ? "Source (optional)" : "Note — e.g. Whole Foods", text: $note)
-                .focused($noteFocused)
                 .submitLabel(.done)
+                .foregroundStyle(Theme.textPrimary)
         }
-        .padding(Theme.Spacing.md)
-        .background(Theme.surface, in: RoundedRectangle(cornerRadius: Theme.Shape.buttonRadius))
+        .glassCard(cornerRadius: Theme.Shape.buttonRadius, padding: Theme.Spacing.md)
         .padding(.horizontal, Theme.Spacing.md)
     }
 
@@ -140,14 +140,14 @@ struct AddTransactionSheet: View {
                     Image(systemName: showingDatePicker ? "chevron.up" : "chevron.down")
                         .foregroundStyle(Theme.textSecondary)
                 }
-                .padding(Theme.Spacing.md)
-                .background(Theme.surface, in: RoundedRectangle(cornerRadius: Theme.Shape.buttonRadius))
+                .glassCard(cornerRadius: Theme.Shape.buttonRadius, padding: Theme.Spacing.md)
             }
             .buttonStyle(.plain)
 
             if showingDatePicker {
                 DatePicker("", selection: $date, displayedComponents: .date)
                     .datePickerStyle(.graphical)
+                    .tint(Theme.Aurora.violet)
                     .padding(.top, Theme.Spacing.sm)
             }
         }
@@ -162,36 +162,34 @@ struct AddTransactionSheet: View {
             : 0
         let color = Color(hexString: envelope.colorHex) ?? Theme.primary
         return HStack(spacing: Theme.Spacing.md) {
-            ZStack {
-                Circle().fill(color).frame(width: 36, height: 36)
-                Image(systemName: envelope.icon).foregroundStyle(.white)
-            }
-            VStack(alignment: .leading, spacing: 2) {
+            EnvelopeBadge(symbol: envelope.icon, tint: color, size: 40)
+            VStack(alignment: .leading, spacing: 6) {
                 Text("Adding to \(envelope.name)")
-                    .font(.subheadline.weight(.medium))
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(Theme.textPrimary)
                 if envelope.budgetedAmount > 0 {
-                    ProgressView(value: fraction)
-                        .progressViewStyle(.linear)
-                        .tint(color)
+                    AuroraProgressBar(value: fraction, tint: color, height: 6)
                 }
             }
             Spacer()
         }
-        .padding(Theme.Spacing.md)
-        .background(Theme.surface, in: RoundedRectangle(cornerRadius: Theme.Shape.cardRadius))
+        .glassCard()
         .padding(.horizontal, Theme.Spacing.md)
     }
 
     private func suggestionBanner(for tx: Transaction) -> some View {
         HStack(spacing: Theme.Spacing.sm) {
             Image(systemName: "wand.and.stars")
-                .foregroundStyle(Theme.primary)
+                .foregroundStyle(Theme.Aurora.violet)
             VStack(alignment: .leading, spacing: 2) {
                 Text("From last time")
-                    .font(.caption.weight(.medium))
+                    .font(.caption.weight(.semibold))
+                    .tracking(0.5)
+                    .textCase(.uppercase)
                     .foregroundStyle(Theme.textSecondary)
                 Text("\(tx.note) · " + CurrencyFormatter.format(tx.amount, code: settings.currencyCode))
                     .font(.subheadline)
+                    .foregroundStyle(Theme.textPrimary)
             }
             Spacer()
             Button("Use") {
@@ -201,9 +199,15 @@ struct AddTransactionSheet: View {
                 bannerDismissed = true
                 Haptics.tap(.light)
             }
-            .buttonStyle(.borderedProminent)
-            .tint(Theme.primary)
-            .controlSize(.small)
+            .font(.subheadline.weight(.semibold))
+            .foregroundStyle(.white)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 6)
+            .background(
+                Capsule().fill(Theme.Gradient.auroraButton)
+                    .overlay(Capsule().stroke(Color.white.opacity(0.25), lineWidth: 0.6))
+            )
+            .buttonStyle(.plain)
             Button {
                 bannerDismissed = true
             } label: {
@@ -212,24 +216,14 @@ struct AddTransactionSheet: View {
             }
             .accessibilityLabel("Dismiss suggestion")
         }
-        .padding(Theme.Spacing.md)
-        .background(Theme.primaryLight, in: RoundedRectangle(cornerRadius: Theme.Shape.buttonRadius))
+        .glassCard()
         .padding(.horizontal, Theme.Spacing.md)
     }
 
     private var primaryCTA: some View {
-        Button(action: save) {
+        PrimaryActionButton(action: save, isEnabled: canSave) {
             Text(isIncome ? "Add income" : "Add transaction")
-                .font(.headline)
-                .foregroundStyle(.white)
-                .frame(maxWidth: .infinity, minHeight: 50)
-                .background(
-                    canSave ? (isIncome ? Theme.success : Theme.primary) : Theme.textSecondary,
-                    in: RoundedRectangle(cornerRadius: Theme.Shape.buttonRadius)
-                )
         }
-        .buttonStyle(.plain)
-        .disabled(!canSave)
     }
 
     // MARK: - Derived state
@@ -240,11 +234,6 @@ struct AddTransactionSheet: View {
 
     private var modeSubline: String {
         isIncome ? "Incoming money" : "Outgoing money"
-    }
-
-    private var displayAmount: String {
-        let formatted = CurrencyFormatter.format(amount, code: settings.currencyCode)
-        return isIncome ? "+\(formatted)" : formatted
     }
 
     private var formattedDate: String {

@@ -17,17 +17,28 @@ struct EnvelopeMethodExplainerView: View {
             onPrimary: { coordinator.advance() }
         ) {
             VStack(spacing: Theme.Spacing.md) {
+                let tints: [Color] = [Theme.Aurora.blue, Theme.Aurora.emerald, Theme.Aurora.magenta]
                 ForEach(OnboardingCopy.methodCards.indices, id: \.self) { i in
                     let card = OnboardingCopy.methodCards[i]
+                    let tint = tints[i % tints.count]
                     HStack(alignment: .top, spacing: Theme.Spacing.md) {
-                        Image(systemName: card.icon)
-                            .font(.title2)
-                            .foregroundStyle(Theme.primary)
-                            .frame(width: 44, height: 44)
-                            .background(Theme.primaryLight, in: RoundedRectangle(cornerRadius: Theme.Shape.chipRadius))
+                        ZStack {
+                            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                .fill(LinearGradient(colors: [tint.opacity(0.4), tint.opacity(0.16)],
+                                                     startPoint: .topLeading, endPoint: .bottomTrailing))
+                                .frame(width: 46, height: 46)
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                        .stroke(Color.white.opacity(0.18), lineWidth: 0.6)
+                                )
+                            Image(systemName: card.icon)
+                                .font(.system(size: 19, weight: .semibold))
+                                .foregroundStyle(.white)
+                                .shadow(color: tint.opacity(0.6), radius: 5)
+                        }
                         VStack(alignment: .leading, spacing: 4) {
                             Text(card.title)
-                                .font(.headline)
+                                .font(.system(.headline, design: .rounded))
                                 .foregroundStyle(Theme.textPrimary)
                             Text(card.body)
                                 .font(.subheadline)
@@ -35,8 +46,7 @@ struct EnvelopeMethodExplainerView: View {
                         }
                         Spacer(minLength: 0)
                     }
-                    .padding(Theme.Spacing.md)
-                    .background(Theme.surface, in: RoundedRectangle(cornerRadius: Theme.Shape.cardRadius))
+                    .glassCard()
                     .accessibilityElement(children: .combine)
                 }
             }

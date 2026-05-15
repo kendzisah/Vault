@@ -19,62 +19,99 @@ struct AddEnvelopeSheet: View {
     @State private var budget: Double = 0
     @State private var icon: String = "tray.fill"
     @State private var colorHex: String = Theme.envelopeColorHexes[0]
+    @State private var cycle: BudgetCycle = .monthly
     @FocusState private var nameFocused: Bool
     @State private var showingBudgetSheet = false
 
     var body: some View {
         NavigationStack {
-            Form {
-                Section {
-                    preview
-                        .listRowBackground(Color.clear)
-                        .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: Theme.Spacing.md, trailing: 0))
-                }
+            ZStack {
+                AuroraBackdrop().ignoresSafeArea()
+                ScrollView {
+                    VStack(alignment: .leading, spacing: Theme.Spacing.lg) {
+                        preview
 
-                Section("Name") {
-                    TextField("Groceries", text: $name)
-                        .focused($nameFocused)
-                        .textInputAutocapitalization(.words)
-                }
-
-                Section("Monthly budget") {
-                    Button {
-                        showingBudgetSheet = true
-                    } label: {
-                        HStack {
-                            Text("Budgeted")
+                        section("Name") {
+                            TextField("Groceries", text: $name)
+                                .focused($nameFocused)
+                                .textInputAutocapitalization(.words)
                                 .foregroundStyle(Theme.textPrimary)
-                            Spacer()
-                            Text(CurrencyFormatter.format(budget, code: settings.currencyCode))
-                                .foregroundStyle(Theme.textSecondary)
-                                .monospacedDigit()
+                                .padding(Theme.Spacing.md)
+                        }
+
+                        section("Resets") {
+                            cyclePicker.padding(Theme.Spacing.md)
+                        }
+
+                        section("Budget") {
+                            VStack(spacing: 0) {
+                                Button {
+                                    showingBudgetSheet = true
+                                } label: {
+                                    HStack {
+                                        VStack(alignment: .leading, spacing: 2) {
+                                            Text("Budgeted")
+                                                .foregroundStyle(Theme.textPrimary)
+                                            Text("per \(cycle.shortNoun)")
+                                                .font(.caption)
+                                                .foregroundStyle(Theme.textSecondary)
+                                        }
+                                        Spacer()
+                                        Text(CurrencyFormatter.format(budget, code: settings.currencyCode))
+                                            .foregroundStyle(Theme.textSecondary)
+                                            .monospacedDigit()
+                                        Image(systemName: "chevron.right")
+                                            .font(.caption.weight(.semibold))
+                                            .foregroundStyle(Theme.textTertiary)
+                                    }
+                                    .padding(Theme.Spacing.md)
+                                }
+                                .buttonStyle(.plain)
+                                if budget == 0 {
+                                    Rectangle().fill(Color.white.opacity(0.06)).frame(height: 0.5)
+                                    Text("No budget — won't appear on dashboard charts")
+                                        .font(.footnote)
+                                        .foregroundStyle(Theme.textSecondary)
+                                        .frame(maxWidth: .infinity, alignment: .leading)
+                                        .padding(Theme.Spacing.md)
+                                }
+                            }
+                        }
+
+                        section("Icon") {
+                            iconPicker.padding(Theme.Spacing.md)
+                        }
+
+                        section("Color") {
+                            colorPicker.padding(Theme.Spacing.md)
                         }
                     }
-                    if budget == 0 {
-                        Text("No budget — won't appear on dashboard charts")
-                            .font(.footnote)
-                            .foregroundStyle(Theme.textSecondary)
-                    }
+                    .padding(.horizontal, Theme.Spacing.md)
+                    .padding(.vertical, Theme.Spacing.md)
                 }
-
-                Section("Icon") {
-                    iconPicker
-                }
-
-                Section("Color") {
-                    colorPicker
-                }
+                .scrollContentBackground(.hidden)
             }
             .navigationTitle(titleText)
             .navigationBarTitleDisplayMode(.inline)
+            .toolbarBackground(.hidden, for: .navigationBar)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel", role: .cancel) { dismiss() }
+                    Button("Cancel", role: .cancel) {
+                        nameFocused = false
+                        dismiss()
+                    }
+                    .foregroundStyle(Theme.textPrimary)
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save", action: save)
                         .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)
                         .fontWeight(.semibold)
+                        .foregroundStyle(Theme.Aurora.violet)
+                }
+                ToolbarItemGroup(placement: .keyboard) {
+                    Spacer()
+                    Button("Done") { nameFocused = false }
+                        .foregroundStyle(Theme.Aurora.violet)
                 }
             }
             .sheet(isPresented: $showingBudgetSheet) {
@@ -84,31 +121,37 @@ struct AddEnvelopeSheet: View {
         }
     }
 
+    @ViewBuilder
+    private func section<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(title)
+                .font(.caption2.weight(.semibold))
+                .tracking(1.2)
+                .textCase(.uppercase)
+                .foregroundStyle(Theme.textSecondary)
+                .padding(.horizontal, 4)
+            content()
+                .glassCard(padding: 0)
+        }
+    }
+
     // MARK: - Preview
 
     private var preview: some View {
         HStack(spacing: Theme.Spacing.md) {
-            ZStack {
-                Circle()
-                    .fill(Color(hexString: colorHex) ?? Theme.primary)
-                    .frame(width: 56, height: 56)
-                Image(systemName: icon)
-                    .font(.title2)
-                    .foregroundStyle(.white)
-            }
+            EnvelopeBadge(symbol: icon, tint: Color(hexString: colorHex) ?? Theme.primary, size: 56)
             VStack(alignment: .leading, spacing: 2) {
                 Text(name.isEmpty ? "New envelope" : name)
-                    .font(.headline)
+                    .font(.system(.headline, design: .rounded))
                     .foregroundStyle(Theme.textPrimary)
-                Text(CurrencyFormatter.format(budget, code: settings.currencyCode) + " / month")
+                Text(CurrencyFormatter.format(budget, code: settings.currencyCode) + " " + cycle.perPeriodSuffix)
                     .font(.subheadline)
                     .foregroundStyle(Theme.textSecondary)
                     .monospacedDigit()
             }
             Spacer()
         }
-        .padding(Theme.Spacing.md)
-        .background(Theme.surface, in: RoundedRectangle(cornerRadius: Theme.Shape.cardRadius))
+        .glassCard()
     }
 
     // MARK: - Pickers
@@ -123,20 +166,32 @@ struct AddEnvelopeSheet: View {
     ]
 
     private var iconPicker: some View {
-        let columns = Array(repeating: GridItem(.flexible(), spacing: Theme.Spacing.sm), count: 6)
+        let columns = Array(repeating: GridItem(.flexible(), spacing: Theme.Spacing.sm), count: 5)
         return LazyVGrid(columns: columns, spacing: Theme.Spacing.sm) {
             ForEach(Self.availableIcons, id: \.self) { symbol in
+                let isSelected = icon == symbol
                 Button {
                     icon = symbol
                     Haptics.tap(.light)
                 } label: {
                     Image(systemName: symbol)
                         .font(.title3)
-                        .foregroundStyle(icon == symbol ? Color.white : Theme.textPrimary)
-                        .frame(width: 44, height: 44)
+                        .foregroundStyle(Color.white)
+                        .frame(maxWidth: .infinity, minHeight: 44)
                         .background(
-                            (icon == symbol ? Theme.primary : Theme.surfaceAlt),
-                            in: RoundedRectangle(cornerRadius: Theme.Shape.chipRadius)
+                            Group {
+                                if isSelected {
+                                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                        .fill(Theme.Gradient.auroraButton)
+                                } else {
+                                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                        .fill(Color.white.opacity(0.06))
+                                }
+                            }
+                        )
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                .stroke(Color.white.opacity(isSelected ? 0.32 : 0.10), lineWidth: 0.6)
                         )
                 }
                 .buttonStyle(.plain)
@@ -145,24 +200,63 @@ struct AddEnvelopeSheet: View {
         }
     }
 
+    private var cyclePicker: some View {
+        VStack(spacing: Theme.Spacing.xs) {
+            ForEach(BudgetCycle.allCases) { option in
+                let isSelected = cycle == option
+                Button {
+                    cycle = option
+                    Haptics.tap(.light)
+                } label: {
+                    HStack {
+                        Text(option.displayName)
+                            .foregroundStyle(Theme.textPrimary)
+                        Spacer()
+                        Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
+                            .foregroundStyle(isSelected ? Color.white : Color.white.opacity(0.3))
+                    }
+                    .padding(Theme.Spacing.md)
+                    .background(
+                        RoundedRectangle(cornerRadius: 12, style: .continuous)
+                            .fill(isSelected
+                                  ? AnyShapeStyle(Theme.Gradient.auroraButton)
+                                  : AnyShapeStyle(Color.white.opacity(0.06)))
+                    )
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 12, style: .continuous)
+                            .stroke(Color.white.opacity(isSelected ? 0.32 : 0.10), lineWidth: 0.6)
+                    )
+                }
+                .buttonStyle(.plain)
+            }
+        }
+    }
+
     private var colorPicker: some View {
-        HStack(spacing: Theme.Spacing.sm) {
+        let columns = Array(repeating: GridItem(.flexible(), spacing: Theme.Spacing.sm), count: 5)
+        return LazyVGrid(columns: columns, spacing: Theme.Spacing.sm) {
             ForEach(Theme.envelopeColorHexes, id: \.self) { hex in
+                let isSelected = colorHex == hex
+                let color = Color(hexString: hex) ?? Theme.primary
                 Button {
                     colorHex = hex
                     Haptics.tap(.light)
                 } label: {
                     ZStack {
                         Circle()
-                            .fill(Color(hexString: hex) ?? Theme.primary)
-                            .frame(width: 30, height: 30)
-                        if colorHex == hex {
+                            .fill(
+                                LinearGradient(colors: [color, color.opacity(0.6)],
+                                               startPoint: .topLeading, endPoint: .bottomTrailing)
+                            )
+                            .frame(width: 32, height: 32)
+                            .overlay(Circle().stroke(Color.white.opacity(0.22), lineWidth: 0.6))
+                        if isSelected {
                             Circle()
-                                .stroke(Theme.textPrimary, lineWidth: 2)
-                                .frame(width: 36, height: 36)
+                                .stroke(Color.white, lineWidth: 2)
+                                .frame(width: 40, height: 40)
                         }
                     }
-                    .frame(width: 44, height: 44)
+                    .frame(maxWidth: .infinity, minHeight: 44)
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Color \(hex)")
@@ -186,12 +280,15 @@ struct AddEnvelopeSheet: View {
             let descriptor = FetchDescriptor<Envelope>(sortBy: [SortDescriptor(\.sortOrder)])
             let count = (try? context.fetchCount(descriptor)) ?? 0
             colorHex = Theme.envelopeColorHexes[count % Theme.envelopeColorHexes.count]
+            // Seed cycle from the user's last choice (recorded in the wizard).
+            cycle = BudgetCycle(rawValue: settings.defaultEnvelopeFrequency) ?? .monthly
             nameFocused = true
         case let .edit(envelope):
             name = envelope.name
             budget = envelope.budgetedAmount
             icon = envelope.icon
             colorHex = envelope.colorHex
+            cycle = envelope.cycle
         }
     }
 
@@ -205,6 +302,7 @@ struct AddEnvelopeSheet: View {
                 budgetedAmount: budget,
                 colorHex: colorHex,
                 icon: icon,
+                cycle: cycle,
                 in: context
             )
         case let .edit(envelope):
@@ -212,8 +310,17 @@ struct AddEnvelopeSheet: View {
             envelope.budgetedAmount = budget
             envelope.colorHex = colorHex
             envelope.icon = icon
+            if envelope.cycle != cycle {
+                envelope.resetCycle = cycle.rawValue
+                // Reseat the anchor at the moment of change for non-monthly
+                // cycles, so the new period starts now rather than from the
+                // envelope's original creation date.
+                envelope.cycleAnchor = (cycle == .monthly) ? nil : .now
+            }
         }
+        settings.defaultEnvelopeFrequency = cycle.rawValue
         Haptics.success()
+        nameFocused = false
         dismiss()
     }
 }
@@ -228,24 +335,32 @@ private struct NumpadBudgetSheet: View {
 
     var body: some View {
         NavigationStack {
-            VStack(spacing: Theme.Spacing.lg) {
-                Text(currencyCode)
-                    .font(.caption)
-                    .foregroundStyle(Theme.textSecondary)
-                AmountTextField(
-                    amount: $working,
-                    tint: Theme.primary,
-                    maxDecimals: CurrencyFormatter.decimalDigits(for: currencyCode)
-                )
-                .padding(.horizontal, Theme.Spacing.md)
-                Spacer(minLength: 0)
+            ZStack {
+                AuroraBackdrop().ignoresSafeArea()
+                VStack(spacing: Theme.Spacing.lg) {
+                    Text(currencyCode)
+                        .font(.caption2.weight(.semibold))
+                        .tracking(1.2)
+                        .textCase(.uppercase)
+                        .foregroundStyle(Theme.textSecondary)
+                    AmountField(
+                        amount: $working,
+                        tint: Theme.Aurora.violet,
+                        maxDecimals: CurrencyFormatter.decimalDigits(for: currencyCode),
+                        currencyCode: currencyCode
+                    )
+                    .padding(.horizontal, Theme.Spacing.md)
+                    Spacer(minLength: 0)
+                }
+                .padding(.top, Theme.Spacing.lg)
             }
-            .padding(.top, Theme.Spacing.lg)
             .navigationTitle("Monthly budget")
             .navigationBarTitleDisplayMode(.inline)
+            .toolbarBackground(.hidden, for: .navigationBar)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") { dismiss() }
+                        .foregroundStyle(Theme.textPrimary)
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Done") {
@@ -253,6 +368,7 @@ private struct NumpadBudgetSheet: View {
                         dismiss()
                     }
                     .fontWeight(.semibold)
+                    .foregroundStyle(Theme.Aurora.violet)
                 }
             }
             .onAppear { working = amount }

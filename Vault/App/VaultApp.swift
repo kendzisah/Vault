@@ -1,5 +1,7 @@
 import SwiftUI
 import SwiftData
+import RevenueCat
+import UIKit
 
 @main
 struct VaultApp: App {
@@ -12,6 +14,29 @@ struct VaultApp: App {
     @State private var host: ModelContainerHost
 
     init() {
+        // §9 — RevenueCat must be configured before any view tries to load
+        // products. The API key is the public iOS app SDK key from the
+        // RevenueCat dashboard.
+        #if DEBUG
+        Purchases.logLevel = .info
+        #else
+        Purchases.logLevel = .warn
+        #endif
+        Purchases.configure(withAPIKey: "appl_hcrfBYkRjZKLiMNREwodoyNngSr")
+
+        // §6.5 — make every scrolling container transparent so the aurora
+        // backdrop never gets covered by UIScrollView/UICollectionView's
+        // default opaque systemBackground fill (which iOS 17 NavigationStack
+        // and List both rely on).
+        UIScrollView.appearance().backgroundColor = .clear
+        UICollectionView.appearance().backgroundColor = .clear
+        UITableView.appearance().backgroundColor = .clear
+        let navAppearance = UINavigationBarAppearance()
+        navAppearance.configureWithTransparentBackground()
+        UINavigationBar.appearance().standardAppearance = navAppearance
+        UINavigationBar.appearance().compactAppearance = navAppearance
+        UINavigationBar.appearance().scrollEdgeAppearance = navAppearance
+
         // §15 — UI tests can blank onboarding state via launch arguments.
         let settings: AppSettings
         let args = ProcessInfo.processInfo.arguments
@@ -62,11 +87,16 @@ struct VaultApp: App {
     var body: some Scene {
         WindowGroup {
             RootView()
+                .preferredColorScheme(.dark)
                 .environment(settings)
                 .environment(purchase)
                 .environment(coordinator)
                 .environment(host)
                 .modelContainer(host.current)
+                // §5.11 — when the host swaps to/from the demo container, force a
+                // full view-tree rebuild so SwiftData @Query bindings re-fetch
+                // from the new container instead of holding onto the old one.
+                .id(ObjectIdentifier(host.current))
                 .task { await purchase.startObservingTransactions(settings: settings) }
                 .onChange(of: scenePhase) { _, phase in
                     // §9 — catch sub expirations that happened while we were

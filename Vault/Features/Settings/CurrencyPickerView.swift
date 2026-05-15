@@ -11,7 +11,9 @@ struct CurrencyPickerView: View {
     var onCompletion: ((String) -> Void)? = nil
 
     var body: some View {
-        List(filtered, id: \.self) { code in
+        ZStack {
+            AuroraBackdrop().ignoresSafeArea()
+            List(filtered, id: \.self) { code in
             Button {
                 settings.currencyCode = code
                 Haptics.tap(.light)
@@ -30,15 +32,27 @@ struct CurrencyPickerView: View {
                     Spacer()
                     if settings.currencyCode == code {
                         Image(systemName: "checkmark")
-                            .foregroundStyle(Theme.primary)
+                            .foregroundStyle(Theme.Aurora.violet)
                     }
                 }
             }
             .buttonStyle(.plain)
+            .listRowBackground(
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .fill(.ultraThinMaterial)
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 12, style: .continuous)
+                            .stroke(Color.white.opacity(0.12), lineWidth: 0.5)
+                    )
+                    .padding(.vertical, 2)
+            )
         }
+        .scrollContentBackground(.hidden)
         .searchable(text: $search, prompt: "Search currencies")
         .navigationTitle("Currency")
         .navigationBarTitleDisplayMode(.large)
+        .toolbarBackground(.hidden, for: .navigationBar)
+        }
     }
 
     private var allCodes: [String] {

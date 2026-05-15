@@ -8,14 +8,6 @@ struct FirstEnvelopeWizardView: View {
         case name, frequency, amount, recap, success
     }
 
-    enum Frequency: String, CaseIterable, Identifiable {
-        case monthly = "Monthly"
-        case weekly = "Weekly"
-        case biweekly = "Every 2 weeks"
-        case payday = "Payday"
-        var id: String { rawValue }
-    }
-
     @Environment(\.modelContext) private var context
     @Environment(AppSettings.self) private var settings
     @Environment(OnboardingCoordinator.self) private var coordinator
@@ -23,7 +15,7 @@ struct FirstEnvelopeWizardView: View {
 
     @State private var inner: WizardStep = .name
     @State private var name: String = ""
-    @State private var frequency: Frequency = .monthly
+    @State private var frequency: BudgetCycle = .monthly
     @State private var amount: Double = 0
 
     var body: some View {
@@ -50,8 +42,8 @@ struct FirstEnvelopeWizardView: View {
             VStack(alignment: .leading, spacing: Theme.Spacing.md) {
                 TextField("Groceries", text: $name)
                     .textInputAutocapitalization(.words)
-                    .padding(Theme.Spacing.md)
-                    .background(Theme.surface, in: RoundedRectangle(cornerRadius: Theme.Shape.cardRadius))
+                    .foregroundStyle(Theme.textPrimary)
+                    .glassCard()
                     .accessibilityLabel("Envelope name")
 
                 Text("Suggestions")
@@ -77,24 +69,37 @@ struct FirstEnvelopeWizardView: View {
             onPrimary: { inner = .amount }
         ) {
             VStack(spacing: Theme.Spacing.xs) {
-                ForEach(Frequency.allCases) { f in
+                ForEach(BudgetCycle.allCases) { f in
+                    let isSelected = frequency == f
                     Button {
                         frequency = f
                         Haptics.tap(.light)
                     } label: {
                         HStack {
-                            Text(f.rawValue)
+                            Text(f.displayName)
                                 .font(.body)
                                 .foregroundStyle(Theme.textPrimary)
                             Spacer()
-                            Image(systemName: frequency == f ? "checkmark.circle.fill" : "circle")
-                                .foregroundStyle(frequency == f ? Theme.primary : Theme.separator)
+                            Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
+                                .foregroundStyle(isSelected ? Color.white : Color.white.opacity(0.3))
                         }
                         .padding(Theme.Spacing.md)
                         .background(
-                            (frequency == f ? Theme.primaryLight : Theme.surface),
-                            in: RoundedRectangle(cornerRadius: Theme.Shape.cardRadius)
+                            Group {
+                                if isSelected {
+                                    RoundedRectangle(cornerRadius: Theme.Shape.cardRadius, style: .continuous)
+                                        .fill(Theme.Gradient.auroraButton)
+                                } else {
+                                    RoundedRectangle(cornerRadius: Theme.Shape.cardRadius, style: .continuous)
+                                        .fill(.ultraThinMaterial)
+                                }
+                            }
                         )
+                        .overlay(
+                            RoundedRectangle(cornerRadius: Theme.Shape.cardRadius, style: .continuous)
+                                .stroke(Color.white.opacity(isSelected ? 0.3 : 0.12), lineWidth: 0.75)
+                        )
+                        .shadow(color: isSelected ? Theme.Aurora.violet.opacity(0.45) : .clear, radius: 16, y: 8)
                     }
                     .buttonStyle(.plain)
                 }
@@ -114,10 +119,11 @@ struct FirstEnvelopeWizardView: View {
             onPrimary: { inner = .recap }
         ) {
             VStack(spacing: Theme.Spacing.md) {
-                AmountTextField(
+                AmountField(
                     amount: $amount,
-                    tint: Theme.primary,
-                    maxDecimals: CurrencyFormatter.decimalDigits(for: settings.currencyCode)
+                    tint: Theme.Aurora.violet,
+                    maxDecimals: CurrencyFormatter.decimalDigits(for: settings.currencyCode),
+                    currencyCode: settings.currencyCode
                 )
             }
         }
@@ -136,7 +142,7 @@ struct FirstEnvelopeWizardView: View {
         ) {
             VStack(spacing: Theme.Spacing.xs) {
                 recapRow(label: "Name",      value: name) { inner = .name }
-                recapRow(label: "Frequency", value: frequency.rawValue) { inner = .frequency }
+                recapRow(label: "Frequency", value: frequency.displayName) { inner = .frequency }
                 recapRow(label: "Amount",
                          value: CurrencyFormatter.format(amount, code: settings.currencyCode)) {
                     inner = .amount
@@ -157,18 +163,22 @@ struct FirstEnvelopeWizardView: View {
             VStack(spacing: Theme.Spacing.lg) {
                 ZStack {
                     Circle()
-                        .fill(Theme.success.opacity(0.12))
-                        .frame(width: 160, height: 160)
+                        .fill(
+                            RadialGradient(colors: [Theme.Aurora.emerald.opacity(0.55), .clear],
+                                           center: .center, startRadius: 10, endRadius: 130)
+                        )
+                        .frame(width: 240, height: 240)
+                        .blur(radius: 10)
                     Image(systemName: "checkmark.seal.fill")
-                        .font(.system(size: 80, weight: .semibold))
-                        .foregroundStyle(Theme.success)
-                        .scaleEffect(reduceMotion ? 1.0 : 1.0)
+                        .font(.system(size: 96, weight: .semibold))
+                        .foregroundStyle(Color.white)
+                        .shadow(color: Theme.Aurora.emerald.opacity(0.7), radius: 16)
                 }
                 .frame(maxWidth: .infinity)
                 .padding(.top, Theme.Spacing.xl)
 
                 Text(OnboardingCopy.firstEnvelopeSuccessTitle)
-                    .font(.title2.weight(.bold))
+                    .font(.system(.title2, design: .rounded).weight(.bold))
                     .foregroundStyle(Theme.textPrimary)
                     .multilineTextAlignment(.center)
                     .frame(maxWidth: .infinity)
@@ -187,10 +197,9 @@ struct FirstEnvelopeWizardView: View {
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(Theme.textPrimary)
                 Image(systemName: "pencil")
-                    .foregroundStyle(Theme.primary)
+                    .foregroundStyle(Theme.Aurora.violet)
             }
-            .padding(Theme.Spacing.md)
-            .background(Theme.surface, in: RoundedRectangle(cornerRadius: Theme.Shape.cardRadius))
+            .glassCard()
         }
         .buttonStyle(.plain)
     }
@@ -203,9 +212,10 @@ struct FirstEnvelopeWizardView: View {
             budgetedAmount: amount,
             colorHex: Theme.envelopeColorHexes[0],
             icon: "tray.fill",
+            cycle: frequency,
             in: context
         )
-        settings.defaultEnvelopeFrequency = frequency.rawValue.lowercased()
+        settings.defaultEnvelopeFrequency = frequency.rawValue
         Haptics.success()
         WidgetSnapshotWriter.write(context: context, settings: settings)
         inner = .success
@@ -224,11 +234,14 @@ private struct FlowingChips: View {
                 ForEach(items, id: \.self) { item in
                     Button(action: { onTap(item) }) {
                         Text(item)
-                            .font(.subheadline.weight(.medium))
-                            .foregroundStyle(Theme.primary)
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(.white)
                             .padding(.horizontal, Theme.Spacing.md)
                             .padding(.vertical, Theme.Spacing.sm)
-                            .background(Theme.primaryLight, in: Capsule())
+                            .background(
+                                Capsule().fill(.ultraThinMaterial)
+                                    .overlay(Capsule().stroke(Color.white.opacity(0.18), lineWidth: 0.6))
+                            )
                     }
                     .buttonStyle(.plain)
                 }

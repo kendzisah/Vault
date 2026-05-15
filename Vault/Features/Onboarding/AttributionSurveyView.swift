@@ -28,26 +28,39 @@ struct AttributionSurveyView: View {
         ) {
             VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
                 ForEach(OnboardingCopy.attributionOptions, id: \.self) { option in
+                    let isSelected = selection == option
                     Button {
                         Haptics.tap(.light)
-                        selection = (selection == option) ? nil : option
+                        selection = isSelected ? nil : option
                     } label: {
                         HStack {
                             Text(option)
                                 .font(.body)
                                 .foregroundStyle(Theme.textPrimary)
                             Spacer()
-                            Image(systemName: selection == option ? "checkmark.circle.fill" : "circle")
-                                .foregroundStyle(selection == option ? Theme.primary : Theme.separator)
+                            Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
+                                .foregroundStyle(isSelected ? Color.white : Color.white.opacity(0.3))
                         }
                         .padding(Theme.Spacing.md)
                         .background(
-                            (selection == option ? Theme.primaryLight : Theme.surface),
-                            in: RoundedRectangle(cornerRadius: Theme.Shape.cardRadius)
+                            Group {
+                                if isSelected {
+                                    RoundedRectangle(cornerRadius: Theme.Shape.cardRadius, style: .continuous)
+                                        .fill(Theme.Gradient.auroraButton)
+                                } else {
+                                    RoundedRectangle(cornerRadius: Theme.Shape.cardRadius, style: .continuous)
+                                        .fill(.ultraThinMaterial)
+                                }
+                            }
                         )
+                        .overlay(
+                            RoundedRectangle(cornerRadius: Theme.Shape.cardRadius, style: .continuous)
+                                .stroke(isSelected ? Color.white.opacity(0.3) : Color.white.opacity(0.12), lineWidth: 0.75)
+                        )
+                        .shadow(color: isSelected ? Theme.Aurora.violet.opacity(0.4) : .clear, radius: 16, y: 8)
                     }
                     .buttonStyle(.plain)
-                    .accessibilityAddTraits(selection == option ? .isSelected : [])
+                    .accessibilityAddTraits(isSelected ? .isSelected : [])
                 }
 
                 Text(OnboardingCopy.attributionFooter)

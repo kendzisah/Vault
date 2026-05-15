@@ -15,36 +15,38 @@ struct EnvelopeRowView: View {
         let color = Color(hexString: envelope.colorHex) ?? Theme.primary
 
         HStack(spacing: Theme.Spacing.md) {
-            ZStack {
-                Circle()
-                    .fill(color)
-                    .frame(width: 40, height: 40)
-                Image(systemName: envelope.icon)
-                    .foregroundStyle(.white)
-            }
-            VStack(alignment: .leading, spacing: 4) {
+            EnvelopeBadge(symbol: envelope.icon, tint: color, size: 44)
+            VStack(alignment: .leading, spacing: 6) {
                 HStack {
                     Text(envelope.name)
-                        .font(.headline)
+                        .font(.system(.headline, design: .rounded).weight(.semibold))
+                        .foregroundStyle(Theme.textPrimary)
+                    Text(envelope.cycle.perPeriodSuffix)
+                        .font(.caption2.weight(.semibold))
+                        .foregroundStyle(Theme.textSecondary)
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 2)
+                        .background(
+                            Capsule().fill(Color.white.opacity(0.08))
+                        )
                     Spacer(minLength: Theme.Spacing.sm)
                     statusText(remaining: remaining, status: status)
                 }
                 HStack(spacing: 4) {
                     Text(CurrencyFormatter.format(spent, code: currencyCode))
                         .monospacedDigit()
+                        .foregroundStyle(Theme.textPrimary)
                     Text("of " + CurrencyFormatter.format(envelope.budgetedAmount, code: currencyCode))
                         .foregroundStyle(Theme.textSecondary)
                         .monospacedDigit()
                 }
                 .font(.subheadline)
-                ProgressView(value: fraction)
-                    .progressViewStyle(.linear)
-                    .tint(Theme.color(for: status))
+                AuroraProgressBar(value: fraction, tint: color, status: status, height: 6)
             }
         }
-        .padding(.vertical, 4)
+        .padding(.vertical, 6)
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("\(envelope.name)")
+        .accessibilityLabel("\(envelope.name), \(envelope.cycle.displayName)")
         .accessibilityValue(accessibilityValue(spent: spent, remaining: remaining, fraction: fraction, status: status))
     }
 

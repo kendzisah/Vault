@@ -71,7 +71,7 @@ enum OnboardingCopy {
     static let currencySubtitle = "We'll format every amount with this. Change it anytime in Settings."
 
     static let incomeTitle    = "What's your typical monthly income?"
-    static let incomeSubtitle = "We'll suggest envelope amounts based on this. You can change it anytime."
+    static let incomeSubtitle = "We'll show this on your dashboard so you can see whether your envelopes add up to what you earn. Extras you log later get added on top."
     static let incomeSkipCTA  = "I'll set this up later"
 
     static let methodTitle = "Three ways to think about envelopes"

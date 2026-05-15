@@ -27,15 +27,14 @@ struct FaceIDOptInView: View {
                 Toggle(isOn: $isOn) {
                     HStack(spacing: Theme.Spacing.sm) {
                         Image(systemName: "faceid")
-                            .foregroundStyle(Theme.primary)
+                            .foregroundStyle(Theme.Aurora.violet)
                         Text(OnboardingCopy.faceIDToggle)
                             .foregroundStyle(Theme.textPrimary)
                     }
                 }
                 .disabled(!capable)
-                .tint(Theme.primary)
-                .padding(Theme.Spacing.md)
-                .background(Theme.surface, in: RoundedRectangle(cornerRadius: Theme.Shape.cardRadius))
+                .tint(Theme.Aurora.violet)
+                .glassCard()
                 .onChange(of: isOn) { _, newValue in
                     if newValue { request() } else { settings.appLockEnabled = false }
                 }

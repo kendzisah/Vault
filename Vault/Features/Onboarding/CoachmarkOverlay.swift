@@ -23,29 +23,26 @@ struct CoachmarkOverlay: View {
                     HStack {
                         Text("Quick tour")
                             .font(.caption.weight(.semibold))
-                            .foregroundStyle(Theme.primary)
+                            .tracking(0.6)
+                            .textCase(.uppercase)
+                            .foregroundStyle(Theme.Aurora.violet)
                         Spacer()
                         Text("\(index + 1) / \(total)")
-                            .font(.caption)
+                            .font(.caption.monospacedDigit())
                             .foregroundStyle(Theme.textSecondary)
                     }
                     Text(copy)
-                        .font(.headline)
+                        .font(.system(.headline, design: .rounded))
                         .foregroundStyle(Theme.textPrimary)
                         .fixedSize(horizontal: false, vertical: true)
-                    Button {
-                        Haptics.tap(.light)
+                    PrimaryActionButton(action: {
                         if index + 1 < total {
                             index += 1
                         } else {
                             settings.hasSeenCoachmarks = true
                         }
-                    } label: {
+                    }) {
                         Text(index + 1 < total ? "Got it" : "Done")
-                            .font(.headline)
-                            .foregroundStyle(.white)
-                            .frame(maxWidth: .infinity, minHeight: 44)
-                            .background(Theme.primary, in: RoundedRectangle(cornerRadius: Theme.Shape.buttonRadius))
                     }
                     Button {
                         settings.hasSeenCoachmarks = true
@@ -56,8 +53,7 @@ struct CoachmarkOverlay: View {
                             .frame(maxWidth: .infinity, minHeight: 44)
                     }
                 }
-                .padding(Theme.Spacing.lg)
-                .background(Theme.background, in: RoundedRectangle(cornerRadius: Theme.Shape.cardRadius))
+                .glassCard(padding: Theme.Spacing.lg)
                 .padding(.horizontal, Theme.Spacing.lg)
                 .padding(.bottom, Theme.Spacing.xl * 1.5)
             }

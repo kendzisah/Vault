@@ -12,10 +12,10 @@ struct EnvelopeDetailView: View {
     @State private var editing = false
     @State private var addingTransaction = false
     @State private var pendingDelete: Transaction?
-    @State private var visibleMonth: MonthRange = .current
 
     var body: some View {
         ZStack(alignment: .bottomTrailing) {
+            AuroraBackdrop().ignoresSafeArea()
             ScrollView {
                 VStack(spacing: Theme.Spacing.md) {
                     headerCard
@@ -56,13 +56,13 @@ struct EnvelopeDetailView: View {
         } message: {
             Text("This can't be undone.")
         }
-        .background(Theme.background)
+        .toolbarBackground(.hidden, for: .navigationBar)
     }
 
     // MARK: - Cards
 
     private var headerCard: some View {
-        let interval = visibleMonth.interval
+        let interval = envelope.currentCycleInterval()
         let spent = envelope.spent(in: interval)
         let remaining = envelope.remaining(in: interval)
         let fraction = envelope.progressFraction(in: interval)
@@ -70,16 +70,12 @@ struct EnvelopeDetailView: View {
         let color = Color(hexString: envelope.colorHex) ?? Theme.primary
         return VStack(alignment: .leading, spacing: Theme.Spacing.md) {
             HStack(spacing: Theme.Spacing.md) {
-                ZStack {
-                    Circle().fill(color).frame(width: 64, height: 64)
-                    Image(systemName: envelope.icon)
-                        .font(.title)
-                        .foregroundStyle(.white)
-                }
+                EnvelopeBadge(symbol: envelope.icon, tint: color, size: 64)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(envelope.name)
-                        .font(.title2.weight(.semibold))
-                    Text(CurrencyFormatter.format(envelope.budgetedAmount, code: settings.currencyCode) + " / month")
+                        .font(.system(.title2, design: .rounded).weight(.bold))
+                        .foregroundStyle(Theme.textPrimary)
+                    Text(CurrencyFormatter.format(envelope.budgetedAmount, code: settings.currencyCode) + " " + envelope.cycle.perPeriodSuffix)
                         .font(.subheadline)
                         .foregroundStyle(Theme.textSecondary)
                         .monospacedDigit()
@@ -87,9 +83,7 @@ struct EnvelopeDetailView: View {
                 Spacer()
             }
 
-            ProgressView(value: fraction)
-                .progressViewStyle(.linear)
-                .tint(Theme.color(for: status))
+            AuroraProgressBar(value: fraction, tint: color, status: status, height: 8)
 
             HStack {
                 Text(CurrencyFormatter.format(spent, code: settings.currencyCode) +
@@ -105,43 +99,53 @@ struct EnvelopeDetailView: View {
                     .foregroundStyle(Theme.color(for: status))
             }
         }
-        .padding(Theme.Spacing.md)
-        .background(Theme.surface, in: RoundedRectangle(cornerRadius: Theme.Shape.cardRadius))
+        .glassCard()
     }
 
     private var barChartCard: some View {
-        let buckets = visibleMonth.weekIntervals().enumerated().map { (idx, interval) -> WeeklyBucket in
-            let value = envelope.transactions
-                .filter { !$0.isIncome && interval.contains($0.date) }
-                .reduce(0) { $0 + $1.amount }
-            return WeeklyBucket(label: "W\(idx + 1)", amount: value)
-        }
+        let cycle = envelope.cycle
+        let buckets = envelope.currentCycleInterval()
+            .splitIntoBuckets(cycle.chartBucketCount)
+            .enumerated()
+            .map { (idx, interval) -> WeeklyBucket in
+                let value = envelope.transactions
+                    .filter { !$0.isIncome && interval.contains($0.date) }
+                    .reduce(0) { $0 + $1.amount }
+                return WeeklyBucket(label: cycle.chartBucketLabel(index: idx), amount: value)
+            }
         let color = Color(hexString: envelope.colorHex) ?? Theme.primary
         return VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
-            Text("This month")
-                .font(.caption)
+            Text(cycle.periodNoun.capitalized)
+                .font(.caption2.weight(.semibold))
                 .foregroundStyle(Theme.textSecondary)
                 .textCase(.uppercase)
-                .tracking(0.6)
+                .tracking(1.2)
             Chart(buckets) { bucket in
                 BarMark(
                     x: .value("Week", bucket.label),
                     y: .value("Spent", bucket.amount)
                 )
-                .foregroundStyle(color)
-                .cornerRadius(4)
+                .foregroundStyle(
+                    LinearGradient(colors: [color, color.opacity(0.6)],
+                                   startPoint: .top, endPoint: .bottom)
+                )
+                .cornerRadius(6)
             }
             .frame(height: 140)
             .chartYAxis {
                 AxisMarks(position: .trailing) { _ in
-                    AxisGridLine()
-                    AxisValueLabel()
+                    AxisGridLine().foregroundStyle(Color.white.opacity(0.08))
+                    AxisValueLabel().foregroundStyle(Theme.textSecondary)
                 }
             }
-            .accessibilityLabel("Weekly spending for \(envelope.name)")
+            .chartXAxis {
+                AxisMarks { _ in
+                    AxisValueLabel().foregroundStyle(Theme.textSecondary)
+                }
+            }
+            .accessibilityLabel("\(cycle.displayName) spending for \(envelope.name)")
         }
-        .padding(Theme.Spacing.md)
-        .background(Theme.surface, in: RoundedRectangle(cornerRadius: Theme.Shape.cardRadius))
+        .glassCard()
     }
 
     private var transactionList: some View {
@@ -150,10 +154,10 @@ struct EnvelopeDetailView: View {
         return VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
             HStack {
                 Text("Transactions")
-                    .font(.caption)
+                    .font(.caption2.weight(.semibold))
                     .foregroundStyle(Theme.textSecondary)
                     .textCase(.uppercase)
-                    .tracking(0.6)
+                    .tracking(1.2)
                 Spacer()
                 Text("\(recent.count)")
                     .font(.caption.monospacedDigit())
@@ -166,11 +170,14 @@ struct EnvelopeDetailView: View {
                     ForEach(recent) { tx in
                         transactionRow(tx)
                         if tx.id != recent.last?.id {
-                            Divider().padding(.leading, Theme.Spacing.lg)
+                            Rectangle()
+                                .fill(Color.white.opacity(0.06))
+                                .frame(height: 0.5)
+                                .padding(.leading, 60)
                         }
                     }
                 }
-                .background(Theme.surface, in: RoundedRectangle(cornerRadius: Theme.Shape.cardRadius))
+                .glassCard(padding: 0)
             }
         }
     }
@@ -181,29 +188,25 @@ struct EnvelopeDetailView: View {
                 .font(.title2)
                 .foregroundStyle(Theme.textSecondary)
             Text("No transactions yet")
-                .font(.headline)
+                .font(.system(.headline, design: .rounded))
+                .foregroundStyle(Theme.textPrimary)
             Text("Tap + to add one to this envelope.")
                 .font(.subheadline)
                 .foregroundStyle(Theme.textSecondary)
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, Theme.Spacing.lg)
-        .background(Theme.surface, in: RoundedRectangle(cornerRadius: Theme.Shape.cardRadius))
+        .glassCard()
     }
 
     private func transactionRow(_ tx: Transaction) -> some View {
-        HStack(spacing: Theme.Spacing.md) {
-            ZStack {
-                Circle()
-                    .fill(Color(hexString: envelope.colorHex)?.opacity(0.18) ?? Theme.primaryLight)
-                    .frame(width: 32, height: 32)
-                Image(systemName: envelope.icon)
-                    .font(.caption)
-                    .foregroundStyle(Color(hexString: envelope.colorHex) ?? Theme.primary)
-            }
+        let color = Color(hexString: envelope.colorHex) ?? Theme.primary
+        return HStack(spacing: Theme.Spacing.md) {
+            EnvelopeBadge(symbol: envelope.icon, tint: color, size: 32)
             VStack(alignment: .leading, spacing: 2) {
                 Text(tx.note.isEmpty ? "Untitled" : tx.note)
-                    .font(.subheadline)
+                    .font(.subheadline.weight(.medium))
+                    .foregroundStyle(Theme.textPrimary)
                     .lineLimit(1)
                 Text(relativeDate(tx.date))
                     .font(.caption)
@@ -211,12 +214,13 @@ struct EnvelopeDetailView: View {
             }
             Spacer()
             Text(CurrencyFormatter.format(tx.amount, code: settings.currencyCode))
-                .font(.subheadline.monospacedDigit())
+                .font(.subheadline.monospacedDigit().weight(.semibold))
+                .foregroundStyle(Theme.textPrimary)
             Button {
                 pendingDelete = tx
             } label: {
                 Image(systemName: "xmark.circle.fill")
-                    .foregroundStyle(Theme.textSecondary)
+                    .foregroundStyle(Theme.textTertiary)
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Delete \(tx.note)")
@@ -229,12 +233,16 @@ struct EnvelopeDetailView: View {
             addingTransaction = true
             Haptics.tap(.medium)
         } label: {
-            Image(systemName: "plus")
-                .font(.title2.weight(.semibold))
-                .foregroundStyle(.white)
-                .frame(width: 56, height: 56)
-                .background(Theme.primary, in: Circle())
-                .shadow(color: Theme.primary.opacity(0.4), radius: 8, y: 4)
+            ZStack {
+                Circle()
+                    .fill(Theme.Gradient.auroraButton)
+                    .frame(width: 60, height: 60)
+                    .overlay(Circle().stroke(Color.white.opacity(0.28), lineWidth: 0.75))
+                    .shadow(color: Theme.Aurora.violet.opacity(0.55), radius: 18, y: 8)
+                Image(systemName: "plus")
+                    .font(.title2.weight(.semibold))
+                    .foregroundStyle(.white)
+            }
         }
         .accessibilityLabel("Add transaction to \(envelope.name)")
     }

@@ -10,15 +10,16 @@ enum DemoDataProvider {
         let budget: Double
         let icon: String
         let color: String
+        let cycle: BudgetCycle
     }
 
     static let envelopeSeeds: [EnvelopeSeed] = [
-        EnvelopeSeed(name: "Groceries",     budget: 600,  icon: "cart.fill",         color: Theme.envelopeColorHexes[0]),
-        EnvelopeSeed(name: "Rent",          budget: 1800, icon: "house.fill",        color: Theme.envelopeColorHexes[1]),
-        EnvelopeSeed(name: "Gas",           budget: 150,  icon: "fuelpump.fill",     color: Theme.envelopeColorHexes[3]),
-        EnvelopeSeed(name: "Dining",        budget: 300,  icon: "fork.knife",        color: Theme.envelopeColorHexes[7]),
-        EnvelopeSeed(name: "Fun Money",     budget: 200,  icon: "gamecontroller.fill", color: Theme.envelopeColorHexes[2]),
-        EnvelopeSeed(name: "Subscriptions", budget: 50,   icon: "creditcard.fill",   color: Theme.envelopeColorHexes[4])
+        EnvelopeSeed(name: "Groceries",     budget: 150,  icon: "cart.fill",           color: Theme.envelopeColorHexes[0], cycle: .weekly),
+        EnvelopeSeed(name: "Rent",          budget: 1800, icon: "house.fill",          color: Theme.envelopeColorHexes[1], cycle: .monthly),
+        EnvelopeSeed(name: "Gas",           budget: 75,   icon: "fuelpump.fill",       color: Theme.envelopeColorHexes[3], cycle: .biweekly),
+        EnvelopeSeed(name: "Dining",        budget: 300,  icon: "fork.knife",          color: Theme.envelopeColorHexes[7], cycle: .monthly),
+        EnvelopeSeed(name: "Fun Money",     budget: 50,   icon: "gamecontroller.fill", color: Theme.envelopeColorHexes[2], cycle: .weekly),
+        EnvelopeSeed(name: "Subscriptions", budget: 50,   icon: "creditcard.fill",     color: Theme.envelopeColorHexes[4], cycle: .monthly)
     ]
 
     static let demoIncome: Double = 4500
@@ -41,7 +42,8 @@ enum DemoDataProvider {
                 budgetedAmount: seed.budget,
                 colorHex: seed.color,
                 icon: seed.icon,
-                sortOrder: i
+                sortOrder: i,
+                resetCycle: seed.cycle
             )
             context.insert(env)
             envelopes.append(env)
